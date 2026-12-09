@@ -1,0 +1,11 @@
+{
+  "name": "gym-log",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mobile-first PWA to log gym workouts and generate session reports. No backend, no build step.",
+  "type": "module",
+  "scripts": {
+    "start": "npx --yes serve -l 8080 .",
+    "test": "node --test tests/*.test.js"
+  }
+}

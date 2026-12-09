@@ -1,0 +1,310 @@
+/**
+ * Training analytics: loads, volume, PRs, double-progression advice, weekly check,
+ * and the body-weight calorie rule. Pure functions over the state object (no DOM).
+ */
+
+import { MAJOR_GROUPS } from './library.js';
+import { addDays, daysBetween, weekStart, roundTo, fmtNum } from './util.js';
+
+/* ------------------------------------------------------------------ */
+/* Loads                                                               */
+/* ------------------------------------------------------------------ */
+
+/** Total kg lifted for one set (per-side sets: 2 × plates + bar). */
+export function setLoad(set, ex) {
+  if (set.side != null) return 2 * set.side + (ex?.bar || 0);
+  return set.w || 0;
+}
+
+/** Display a set's load: "2×30 (75 kg)" or "70 kg" or "BW". */
+export function fmtLoad(set, ex) {
+  if (set.side != null) return `2×${fmtNum(set.side, 2)} (${fmtNum(setLoad(set, ex))} kg)`;
+  return set.w ? `${fmtNum(set.w, 2)} kg` : 'BW';
+}
+
+/** Epley estimated 1RM. */
+export function e1rm(load, reps) {
+  return load > 0 && reps > 0 ? load * (1 + reps / 30) : 0;
+}
+
+/**
+ * Group consecutive sets with the same load: "70 kg × 10, 10, 8"
+ * @returns [{ set (first of group), load, reps:[...] }]
+ */
+export function groupSets(entry, ex) {
+  const out = [];
+  for (const s of entry.sets) {
+    const last = out[out.length - 1];
+    const sameLoad = last && (s.side != null
+      ? last.set.side === s.side
+      : last.set.side == null && (last.set.w || 0) === (s.w || 0));
+    if (sameLoad) last.reps.push(s.r);
+    else out.push({ set: s, load: setLoad(s, ex), reps: [s.r] });
+  }
+  return out;
+}
+
+/** "2×30 (75 kg) × 8, 8, 7 · 65 kg × 6" */
+export function fmtEntrySets(entry, ex) {
+  return groupSets(entry, ex).map((g) => `${fmtLoad(g.set, ex)} × ${g.reps.join(', ')}`).join(' · ');
+}
+
+/** Summary numbers for one exercise entry. Bodyweight sets count reps as volume. */
+export function entryStats(entry, ex) {
+  let volume = 0, topLoad = 0, bestE1rm = 0, reps = 0;
+  for (const s of entry.sets) {
+    const load = setLoad(s, ex);
+    volume += load > 0 ? load * s.r : s.r;
+    reps += s.r;
+    topLoad = Math.max(topLoad, load);
+    bestE1rm = Math.max(bestE1rm, e1rm(load, s.r));
+  }
+  return { volume, topLoad, bestE1rm, reps, sets: entry.sets.length };
+}
+
+/* ------------------------------------------------------------------ */
+/* History lookup                                                      */
+/* ------------------------------------------------------------------ */
+
+/** Chronological order: by date, then by creation time. */
+export function compareSessions(a, b) {
+  return a.date === b.date ? (a.createdAt || 0) - (b.createdAt || 0) : (a.date < b.date ? -1 : 1);
+}
+
+export function sortedSessions(state) {
+  return [...state.sessions].sort(compareSessions);
+}
+
+/** All {session, entry} for an exercise, oldest first (merging duplicates within a session). */
+export function exerciseHistory(state, exId) {
+  const out = [];
+  for (const session of sortedSessions(state)) {
+    const sets = session.entries.filter((e) => e.exId === exId).flatMap((e) => e.sets);
+    if (sets.length) out.push({ session, entry: { exId, sets } });
+  }
+  return out;
+}
+
+/** History strictly before a given session. */
+export function historyBefore(state, exId, session) {
+  return exerciseHistory(state, exId).filter((h) => compareSessions(h.session, session) < 0 && h.session.id !== session.id);
+}
+
+/* ------------------------------------------------------------------ */
+/* Personal records                                                    */
+/* ------------------------------------------------------------------ */
+
+/**
+ * New PRs in this entry compared with everything logged before it.
+ * @returns { firstTime, list: [string] }
+ */
+export function findPRs(entry, ex, prior) {
+  if (!prior.length) return { firstTime: true, list: [] };
+  const list = [];
+  const cur = entryStats(entry, ex);
+  let prevTop = 0, prevE1rm = 0;
+  const prevRepsAt = new Map(); // load -> best reps
+  for (const { entry: p } of prior) {
+    const st = entryStats(p, ex);
+    prevTop = Math.max(prevTop, st.topLoad);
+    prevE1rm = Math.max(prevE1rm, st.bestE1rm);
+    for (const s of p.sets) {
+      const k = setLoad(s, ex).toFixed(2);
+      prevRepsAt.set(k, Math.max(prevRepsAt.get(k) || 0, s.r));
+    }
+  }
+  if (cur.topLoad > prevTop && cur.topLoad > 0) {
+    list.push(`Heaviest weight: ${fmtNum(cur.topLoad)} kg (was ${fmtNum(prevTop)})`);
+  }
+  const bestAt = new Map();
+  for (const s of entry.sets) {
+    const k = setLoad(s, ex).toFixed(2);
+    bestAt.set(k, Math.max(bestAt.get(k) || 0, s.r));
+  }
+  for (const [k, r] of bestAt) {
+    const prev = prevRepsAt.get(k);
+    if (prev != null && r > prev) {
+      list.push(+k > 0 ? `Most reps at ${fmtNum(+k)} kg: ${r} (was ${prev})` : `Most reps: ${r} (was ${prev})`);
+    }
+  }
+  if (cur.bestE1rm > prevE1rm + 0.05 && prevE1rm > 0) {
+    list.push(`Est. 1RM: ${fmtNum(cur.bestE1rm)} kg (was ${fmtNum(prevE1rm)})`);
+  }
+  return { firstTime: false, list };
+}
+
+/* ------------------------------------------------------------------ */
+/* Double progression advice                                           */
+/* ------------------------------------------------------------------ */
+
+/** Sets done at the heaviest load of the entry (the "working sets"). */
+function workingSets(entry, ex) {
+  const top = Math.max(...entry.sets.map((s) => setLoad(s, ex)));
+  return entry.sets.filter((s) => setLoad(s, ex) === top);
+}
+
+/** Session counts as "below range" when most working sets are under the bottom of the range. */
+export function belowRange(entry, ex) {
+  const ws = workingSets(entry, ex);
+  return ws.filter((s) => s.r < ex.repMin).length > ws.length / 2;
+}
+
+/**
+ * Double progression:
+ *  - every working set at the top of the range  -> add weight
+ *  - below the bottom of the range 2 sessions in a row -> drop 10 %
+ *  - otherwise -> add reps at the same weight
+ * @returns { kind: 'add-weight'|'drop'|'add-reps', text }
+ */
+export function progressionAdvice(entry, ex, prior, settings) {
+  const ws = workingSets(entry, ex);
+  const top = ws[0];
+  const isSide = top.side != null;
+  const loadTxt = isSide ? `2×${fmtNum(top.side, 2)}` : (top.w ? `${fmtNum(top.w, 2)} kg` : 'bodyweight');
+  const range = `${ex.repMin}–${ex.repMax}`;
+
+  if (ws.every((s) => s.r >= ex.repMax)) {
+    if (isSide) {
+      const inc = ex.equip === 'hexbar' ? (top.side < 40 ? 5 : 2.5) : (settings?.sideStep || 2.5);
+      const next = top.side + inc;
+      return { kind: 'add-weight', text: `Add weight next time: +${fmtNum(inc)} kg per side → 2×${fmtNum(next, 2)} (${fmtNum(2 * next + (ex.bar || 0))} kg)` };
+    }
+    if (!top.w) return { kind: 'add-weight', text: 'Top of the range on every set: add load (or a harder variation) next time' };
+    if (ex.equip === 'dumbbell') {
+      const next = top.w + (settings?.dumbbellStep || 2.5);
+      return { kind: 'add-weight', text: `Add weight next time: next dumbbell up → ${fmtNum(next, 2)} kg` };
+    }
+    const inc = settings?.weightStep || 2.5;
+    return { kind: 'add-weight', text: `Add weight next time: +${fmtNum(inc)} kg → ${fmtNum(top.w + inc, 2)} kg` };
+  }
+
+  const prev = prior[prior.length - 1];
+  if (belowRange(entry, ex) && prev && belowRange(prev.entry, ex)) {
+    const txt = isSide
+      ? `2×${fmtNum(roundTo(top.side * 0.9, 1.25), 2)}`
+      : top.w ? `${fmtNum(roundTo(top.w * 0.9, ex.equip === 'dumbbell' ? (settings?.dumbbellStep || 2.5) : 2.5), 2)} kg` : 'an easier variation';
+    return { kind: 'drop', text: `Below ${ex.repMin} reps two sessions in a row: drop 10 % → ${txt}, build back up` };
+  }
+
+  const low = Math.min(...ws.map((s) => s.r));
+  const goal = low < ex.repMin ? `get every set to at least ${ex.repMin}` : `push towards ${ex.repMax} on every set`;
+  return { kind: 'add-reps', text: `Add reps: stay at ${loadTxt}, ${goal} (range ${range})` };
+}
+
+/* ------------------------------------------------------------------ */
+/* Volume comparison                                                   */
+/* ------------------------------------------------------------------ */
+
+/** Compare volume with the previous session of the exercise. ±1 % counts as "same". */
+export function compareVolume(entry, ex, prior) {
+  const prev = prior[prior.length - 1];
+  if (!prev) return null;
+  const a = entryStats(entry, ex).volume;
+  const b = entryStats(prev.entry, ex).volume;
+  const pct = b ? ((a - b) / b) * 100 : 0;
+  return { prevDate: prev.session.date, prevVolume: b, pct, trend: pct > 1 ? 'up' : pct < -1 ? 'down' : 'same', prevSets: fmtEntrySets(prev.entry, ex) };
+}
+
+/* ------------------------------------------------------------------ */
+/* Sets per muscle group & weekly check                                */
+/* ------------------------------------------------------------------ */
+
+export function setsPerGroup(sessions, exById) {
+  const out = {};
+  for (const s of sessions) {
+    for (const e of s.entries) {
+      const g = exById[e.exId]?.group || 'Other';
+      out[g] = (out[g] || 0) + e.sets.length;
+    }
+  }
+  return out;
+}
+
+/**
+ * Weekly check for the Monday–Sunday week containing `date`.
+ * Every logged set is counted as a hard set (log warm-ups separately or not at all).
+ */
+export function weeklyCheck(state, date) {
+  const exById = Object.fromEntries(state.exercises.map((e) => [e.id, e]));
+  const from = weekStart(date);
+  const to = addDays(from, 6);
+  const sessions = state.sessions.filter((s) => s.date >= from && s.date <= to);
+  const perGroup = setsPerGroup(sessions, exById);
+  const legDays = sessions.filter((s) => s.entries.some((e) => exById[e.exId]?.group === 'Legs')).length;
+
+  const groups = MAJOR_GROUPS.map((g) => {
+    const n = perGroup[g] || 0;
+    return { group: g, sets: n, status: n < 8 ? 'low' : n > 12 ? 'high' : 'ok' };
+  });
+  const n = sessions.length;
+  return {
+    from, to,
+    sessions: n,
+    sessionsStatus: n < 3 ? 'low' : n > 4 ? 'high' : 'ok',
+    groups,
+    otherGroups: Object.entries(perGroup).filter(([g]) => !MAJOR_GROUPS.includes(g)).map(([group, sets]) => ({ group, sets })),
+    legDays,
+    legWarning: legDays < 2,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Body weight                                                         */
+/* ------------------------------------------------------------------ */
+
+/** Average of entries with date in [from, to]; null if fewer than minCount. */
+function windowAvg(entries, from, to, minCount = 1) {
+  const xs = entries.filter((e) => e.date >= from && e.date <= to).map((e) => e.kg);
+  return xs.length >= minCount ? { avg: xs.reduce((a, b) => a + b, 0) / xs.length, n: xs.length } : null;
+}
+
+/**
+ * Body-weight analysis as of `today`.
+ *  - avg7: mean of the last 7 days; change vs the 7 days before
+ *  - calorie rule: weekly change > +0.2 kg two weeks running -> cut 150 kcal/day;
+ *                  < -0.2 kg two weeks running -> add 150 kcal/day; else no change.
+ *    Each 7-day window needs at least 3 weigh-ins to be trusted.
+ *  - stuck scale: the same exact reading on 3+ consecutive days.
+ */
+export function bodyweightAnalysis(bodyweights, today) {
+  const entries = [...bodyweights].sort((a, b) => (a.date < b.date ? -1 : 1));
+  const w0 = windowAvg(entries, addDays(today, -6), today);
+  const w1 = windowAvg(entries, addDays(today, -13), addDays(today, -7));
+  const w2 = windowAvg(entries, addDays(today, -20), addDays(today, -14));
+
+  let rule = { kind: 'none', text: 'Not enough data yet: the rule needs 3 weeks with at least 3 weigh-ins each.' };
+  const trusted = [w0, w1, w2].every((w) => w && w.n >= 3);
+  if (trusted) {
+    const c1 = w0.avg - w1.avg, c2 = w1.avg - w2.avg;
+    if (c1 > 0.2 && c2 > 0.2) rule = { kind: 'cut', text: 'Up more than 0.2 kg/week for 2 weeks → cut 150 kcal/day' };
+    else if (c1 < -0.2 && c2 < -0.2) rule = { kind: 'add', text: 'Down more than 0.2 kg/week for 2 weeks → add 150 kcal/day' };
+    else rule = { kind: 'keep', text: 'Weight stable within ±0.2 kg/week → no change to calories' };
+  }
+
+  // Runs of identical readings on consecutive days
+  const runs = [];
+  let run = [];
+  for (const e of entries) {
+    const last = run[run.length - 1];
+    if (last && e.kg === last.kg && daysBetween(last.date, e.date) === 1) run.push(e);
+    else { if (run.length >= 3) runs.push(run); run = [e]; }
+  }
+  if (run.length >= 3) runs.push(run);
+  const recentRun = runs.filter((r) => daysBetween(r[r.length - 1].date, today) <= 14).pop() || null;
+
+  return {
+    avg7: w0?.avg ?? null,
+    n7: w0?.n ?? 0,
+    prevAvg7: w1?.avg ?? null,
+    change: w0 && w1 ? w0.avg - w1.avg : null,
+    weeks: [w0, w1, w2],
+    rule,
+    stuck: recentRun ? { kg: recentRun[0].kg, from: recentRun[0].date, to: recentRun[recentRun.length - 1].date, days: recentRun.length } : null,
+  };
+}
+
+/** 7-day rolling average at each logged date (for the chart). */
+export function rollingAverage(bodyweights) {
+  const entries = [...bodyweights].sort((a, b) => (a.date < b.date ? -1 : 1));
+  return entries.map((e) => ({ date: e.date, avg: windowAvg(entries, addDays(e.date, -6), e.date).avg }));
+}
