@@ -123,7 +123,11 @@ It then opens full-screen, works with no signal, and keeps its data.
 
 ## Updating the app
 
-After changing any file, bump `CACHE` in `sw.js` (e.g. `gym-log-v3`) and redeploy. Phones pick up the new version on the next launch or the one after.
+Push to `main`. The deploy stamps the commit id into `sw.js`, so every deploy is a new offline version and you don't need to bump anything by hand. Each version keeps its own complete copy of the app, so a phone never mixes old and new files.
+
+A phone switches to the new version the next time the app opens: right away if you haven't touched the screen yet, otherwise as soon as the app goes to the background. If the app ever fails to start, it shows a **Reload app** button. That button downloads a fresh copy of the app's files and never touches your saved data.
+
+When testing locally (no deploy), bump `VERSION` in `sw.js` after changing files.
 
 ## Choices made (all easy to change)
 

@@ -43,6 +43,58 @@
   <div id="sheet" hidden></div>
 
   <noscript>This app needs JavaScript.</noscript>
+  <script>
+    // Start-up guard and updates. A plain script, so it still runs if the app's modules fail to load.
+    (function () {
+      var booted = false, touched = false, reloading = false;
+      window.gymBooted = function () { booted = true; };
+      addEventListener('pointerdown', function () { touched = true; }, { capture: true, once: true });
+      function reloadOnce() { if (!reloading) { reloading = true; location.reload(); } }
+
+      // If the app hasn't started, offer a reload that fetches a fresh copy of the app's files.
+      // It only clears the offline copy of the app, never the saved data (localStorage).
+      function rescue() {
+        if (booted || document.getElementById('boot-fail')) return;
+        var app = document.getElementById('app');
+        app.innerHTML = '<div id="boot-fail" style="padding:48px 16px;font:17px/1.4 -apple-system,system-ui,sans-serif;color:#F2F2F3">' +
+          '<p style="margin:0 0 8px;font-size:22px;font-weight:700">The app didn\u2019t start</p>' +
+          '<p style="margin:0 0 24px;color:#A1A1A6">Usually an update that didn\u2019t finish. Your data is safe on this phone.</p>' +
+          '<button type="button" style="width:100%;min-height:56px;border:0;border-radius:12px;background:#FF6A1A;color:#0B0B0C;font:600 17px -apple-system,system-ui,sans-serif">Reload app</button></div>';
+        app.querySelector('button').onclick = function () {
+          this.disabled = true; this.textContent = 'Reloading\u2026';
+          if (!navigator.onLine) return reloadOnce(); // offline: keep the offline copy, it's all we have
+          // Drop the offline copy and install the service worker afresh: its install downloads one
+          // fresh, matching set of files (skipping the HTTP cache). Then reload from that set.
+          var sw = navigator.serviceWorker, done = false;
+          function finish() { if (!done) { done = true; reloadOnce(); } }
+          if (!sw) return finish();
+          setTimeout(finish, 15000);
+          Promise.all([
+            window.caches ? caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }) : 0,
+            sw.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }),
+          ])
+            .then(function () { return sw.register('./sw.js', { updateViaCache: 'none' }); })
+            .then(function () { return sw.ready; })
+            .then(function () { setTimeout(finish, 300); }, finish);
+        };
+      }
+      addEventListener('error', function () { setTimeout(rescue, 1500); });
+      setTimeout(rescue, 8000);
+
+      // Offline support (service workers need https or localhost).
+      if (!('serviceWorker' in navigator) || !(location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))) return;
+      var hadController = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (!hadController) return; // first install: this page is already the current version
+        // A new version took over. Switch now if the app isn't in use yet, otherwise when it goes to the background.
+        if (!booted || !touched || document.visibilityState === 'hidden') return reloadOnce();
+        document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') reloadOnce(); });
+      });
+      addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(function (e) { console.warn('SW registration failed', e); });
+      });
+    })();
+  </script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

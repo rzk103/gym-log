@@ -1,9 +1,14 @@
 /**
- * Service worker: caches the app shell so the app opens with no network (in the gym basement).
- * Strategy: cache-first for our own files, refreshed in the background (stale-while-revalidate).
- * Bump CACHE when you change files, so phones pick up the new version.
+ * Service worker: keeps a full copy of the app so it opens with no network (in the gym basement).
+ *
+ * Every version of the app gets its own cache, filled in one go at install time and then served
+ * as-is. A phone therefore always runs one complete version, never a mix of old and new files.
+ * The deploy workflow stamps the commit id into BUILD, so each deploy is a new version on its own.
+ * When testing locally, bump VERSION after changing files.
  */
-const CACHE = 'gym-log-v2';
+const VERSION = 3;
+const BUILD = '__BUILD__';
+const CACHE = `gym-log-v${VERSION}-${BUILD}`;
 const ASSETS = [
   './',
   './index.html',
@@ -38,7 +43,13 @@ const ASSETS = [
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  // cache: 'reload' skips the browser's HTTP cache (GitHub Pages lets it keep files for 10 min),
+  // which could otherwise hand us old files for the new version.
+  event.waitUntil(
+    caches.open(CACHE)
+      .then((c) => c.addAll(ASSETS.map((url) => new Request(url, { cache: 'reload' }))))
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener('activate', (event) => {
@@ -49,18 +60,14 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+// Serve this version's copy; go to the network only for files it doesn't have.
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
-  event.respondWith(
-    caches.open(CACHE).then(async (cache) => {
-      const cached = await cache.match(req, { ignoreSearch: true });
-      const network = fetch(req)
-        .then((res) => { if (res.ok) cache.put(req, res.clone()); return res; })
-        .catch(() => null);
-      if (cached) { event.waitUntil(network); return cached; }
-      const res = await network;
-      return res || (req.mode === 'navigate' ? cache.match('./index.html') : Response.error());
-    }),
-  );
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    const cached = await cache.match(req.mode === 'navigate' ? './index.html' : req, { ignoreSearch: true });
+    if (cached) return cached;
+    try { return await fetch(req); } catch { return Response.error(); }
+  })());
 });

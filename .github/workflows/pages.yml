@@ -31,6 +31,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      # Each deploy gets its own offline cache, so phones never mix old and new files
+      - run: sed -i "s/__BUILD__/${GITHUB_SHA::8}/" sw.js
       - uses: actions/upload-pages-artifact@v3
         with:
           path: .
