@@ -5,7 +5,7 @@
 
 import { GROUPS } from './library.js';
 import {
-  entryStats, fmtEntrySets, historyBefore, findPRs, progressionAdvice,
+  entryStats, fmtEntrySets, bestSet, historyBefore, findPRs, progressionAdvice,
   compareVolume, setsPerGroup, weeklyCheck, bodyweightAnalysis,
 } from './stats.js';
 import { fmtDate, fmtNum } from './util.js';
@@ -36,6 +36,7 @@ export function buildReport(state, session) {
       cmp: compareVolume(entry, ex, prior),
       prs: findPRs(entry, ex, prior),
       advice: progressionAdvice(entry, ex, prior, state.settings),
+      best: bestSet(entry, ex),
     };
   });
 
@@ -47,6 +48,8 @@ export function buildReport(state, session) {
     exercises,
     groupSets,
     totalSets: exercises.reduce((a, x) => a + x.stats.sets, 0),
+    prCount: exercises.reduce((a, x) => a + x.prs.list.length, 0),
+    durationMin: session.startedAt && session.finishedAt ? Math.max(1, Math.round((session.finishedAt - session.startedAt) / 60000)) : null,
     totalVolume: exercises.reduce((a, x) => a + x.stats.volume, 0),
     weekly: weeklyCheck(state, session.date),
     bw: bodyweightAnalysis(state.bodyweights, session.date),
@@ -72,7 +75,8 @@ export function reportText(report, state) {
   if (bw.avg7 != null) {
     L.push(`Body weight: 7-day avg ${fmtNum(bw.avg7)} kg` + (bw.change != null ? ` (${signed(bw.change)} kg vs previous week)` : ''));
   }
-  L.push(`Total: ${exercises.length} exercises, ${report.totalSets} sets, volume ${Math.round(report.totalVolume)} kg`);
+  L.push(`Total: ${exercises.length} exercises, ${report.totalSets} sets, volume ${Math.round(report.totalVolume)} kg` +
+    (report.durationMin ? `, ${report.durationMin} min` : ''));
   L.push('');
   L.push('EXERCISES');
   exercises.forEach((x, i) => {
@@ -89,7 +93,7 @@ export function reportText(report, state) {
   L.push(groupSets.map((g) => `${g.group} ${g.sets}`).join(' · '));
   L.push('');
   L.push(`WEEK ${fmtDate(weekly.from)} – ${fmtDate(weekly.to)}`);
-  L.push(`Sessions: ${weekly.sessions} (target 3–4)`);
+  L.push(`Training days: ${weekly.sessions} (target 3–4)`);
   L.push('Hard sets: ' + weekly.groups.map((g) => `${g.group} ${g.sets}${g.status === 'ok' ? ' ✓' : g.status === 'low' ? ' (low)' : ' (high)'}`).join(', ') + ' — target 8–12');
   if (weekly.otherGroups.length) L.push('Other: ' + weekly.otherGroups.map((g) => `${g.group} ${g.sets}`).join(', '));
   if (weekly.legWarning) L.push(`⚠ Legs trained ${weekly.legDays}× this week (target 2+)`);

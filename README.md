@@ -5,13 +5,26 @@ Plain HTML + CSS + JavaScript: no backend, no build step, no dependencies. It wo
 
 ## Features
 
-- **Paste notes** (main feature): paste your Notes-app session, check the preview, fix anything orange or red, then save.
-- **Quick log**: pick an exercise, see last time's numbers, adjust with − / +, then tap *Add set*. The steppers start at last session's weight and reps.
-- **Session report**: sets × reps × weight, volume vs your previous session (↑ / = / ↓), PRs (heaviest, most reps at a weight, Epley e1RM), double-progression advice, sets per muscle group, a weekly check, and **Copy report** for your AI coach.
-- **Progress**: chart of top-set weight and estimated 1RM per exercise, plus a table.
-- **History**: every session, with edit and delete.
-- **Body weight**: daily weigh-in, 7-day average vs last week, the ±150 kcal rule and a warning when the scale repeats the same reading.
-- **Library**: exercises grouped by muscle, each with an editable rep range, bar weight and extra names. Settings and JSON backup live on the same screen.
+Four tabs: **Train · History · Progress · Body**. Settings and the exercise library open from the icon at the top of Train.
+
+- **Train**: tap *Start workout*, add exercises from the picker, then log each set in a *Set · Previous · kg · Reps · ✓* table.
+  - The kg and reps start at last session's numbers. Tap *Previous* to copy that set in.
+  - Tap a kg or reps cell to open the number pad, which has ±2.5 and ±1 steppers. *Next* moves from kg to reps, then completes the set.
+  - Tick a set and a rest timer appears above the tab bar: 90 s by default, adjustable per exercise from its ⋯ menu. Tap the timer for +15 s, or *Skip*. It vibrates (Android) and beeps when time is up.
+  - Per-side lifts are entered per side and show the total, e.g. "2 × 30 (≈ 70 kg)".
+  - Swipe a set or an exercise left to delete it; an *Undo* toast appears instead of a confirm dialog.
+  - *Finish* saves the ticked sets and opens the report.
+- **Paste from notes**: paste your Notes-app session and tap *Preview*. Lines it couldn't fully read are amber; tap one to fix it, then *Save*.
+- **Repeat last session**: starts a workout with the same exercises and set counts.
+- **Session report**:
+  - header with duration, sets, volume and PRs;
+  - one row per exercise: best set, ▲ / ▼ / = vs last time, PR badge, and short advice (*Add 2.5 kg*, *Add reps*, *Drop 10 %*); tap a row for details;
+  - this week so far: training days, hard sets per muscle group against an 8–12 target, and a legs warning;
+  - **Copy report** for your AI coach.
+- **History**: sessions grouped by week, newest first. Tap one for its report, with *Edit* and *Delete* at the bottom. Swipe left to delete.
+- **Progress**: per exercise, the heaviest set and estimated 1RM (Epley) over time, plus the list of sessions.
+- **Body**: morning weigh-in, 7-day average vs last week, the ±150 kcal rule and a warning when the scale repeats the same reading.
+- **Settings**: exercise library (rep ranges, bar weight, equipment, rest time, other names), default rest, weight steps, profile and JSON backup.
 
 ## How to write your notes
 
@@ -60,7 +73,11 @@ To try it on your phone over Wi-Fi, open `http://<your-computer-ip>:8080`. The a
 npm test
 ```
 
-This runs 52 tests with Node 18+ and no installs: your example lines and many variants for the parser, plus volume, PRs, progression, weekly check, the body-weight rule and the report text.
+This runs 64 tests with Node 18+ and no installs:
+- your example lines and many variants for the parser;
+- volume, PRs, progression, weekly check, the body-weight rule and the report text;
+- the data upgrade from the first version, run on a real copy of v1 data (`tests/fixtures/v1-localStorage.json`);
+- the workout logic: suggestions, ticking sets, finishing.
 
 ## Deploy for free
 
@@ -78,8 +95,8 @@ This runs 52 tests with Node 18+ and no installs: your example lines and many va
    git push -u origin main
    ```
    (Without git: on the repo page, use *Add file → Upload files*, drag in everything inside `gym-log/`, then commit.)
-3. In the repo, go to **Settings → Pages → Build and deployment → Source: Deploy from a branch → Branch: `main` / `(root)` → Save**.
-4. After about a minute your app is live at `https://<your-username>.github.io/gym-log/`.
+3. In the repo, go to **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+4. Every push to `main` runs the tests, then deploys (`.github/workflows/pages.yml`). After about a minute the app is live at `https://<your-username>.github.io/gym-log/`.
 
 All paths are relative, so the app works from a sub-folder like `/gym-log/`.
 
@@ -100,17 +117,20 @@ It then opens full-screen, works with no signal, and keeps its data.
 
 - Everything is saved **only on your phone**, in the browser's localStorage for this site. Nothing is sent anywhere.
 - Data belongs to the URL: the GitHub Pages copy and a Netlify copy have separate data. Pick one URL and stick with it.
-- **Back up regularly**: Library → Backup → **Export JSON** (on a phone this opens the share sheet, so you can save to Files or Drive). **Import JSON** restores a backup and replaces the current data.
+- **Back up regularly**: Train → settings icon → Backup → **Export backup** (on a phone this opens the share sheet, so you can save to Files or Drive). **Import backup** restores one and replaces the current data; you can undo it right after.
+- **Upgrading from the first version**: your data stays under the same storage key and is converted in place the first time the new version opens. A workout in progress carries over with its sets already ticked. An untouched copy of the old data is also kept on the phone; *Settings → Copy from before the update* saves it as a file. Backups exported from the first version can still be imported.
 - On iPhone, Safari may clear data for websites you haven't visited in a while. The home-screen app is exempt from that, which is one more reason to install it (and to keep backups).
 
 ## Updating the app
 
-After changing any file, bump `CACHE` in `sw.js` (e.g. `gym-log-v2`) and redeploy. Phones pick up the new version on the next launch or the one after.
+After changing any file, bump `CACHE` in `sw.js` (e.g. `gym-log-v3`) and redeploy. Phones pick up the new version on the next launch or the one after.
 
 ## Choices made (all easy to change)
 
-- **Bar weights**: Smith machine 15 kg and hex bar 20 kg by default. **Set yours** in Library → tap the exercise. Totals everywhere, history included, use the current bar weight.
-- **Hard sets**: every logged set counts. Don't log warm-ups, or the weekly count will be inflated.
+- **Bar weights**: Smith machine 15 kg and hex bar 20 kg by default. **Set yours** in Settings → Exercises → tap the exercise. Totals everywhere, history included, use the current bar weight.
+- **Hard sets**: every saved set counts. Don't log warm-ups, or the weekly count will be inflated.
+- **Unticked sets** are not saved when you finish a workout; *Finish* tells you how many there are first.
+- **Two workouts on the same day** count as one training day in the weekly check.
 - **Week**: Monday to Sunday. "So far" is shown while the week is still in progress.
 - **Double progression**:
   - *Add weight* when every set at the working (heaviest) weight hits the top of the range.
@@ -126,22 +146,30 @@ After changing any file, bump `CACHE` in `sw.js` (e.g. `gym-log-v2`) and redeplo
     | Machines, cables, barbell | +2.5 kg |
     | Dumbbells | next dumbbell up (+2.5 kg; change in Settings) |
 
-- **Equipment**: *Brachi (hammer)* and *Dumbbell curl* are set as dumbbell exercises, so they get "next dumbbell up". Change the equipment of any exercise in the Library.
+- **Equipment**: *Brachi (hammer)* and *Dumbbell curl* are set as dumbbell exercises, so they get "next dumbbell up". Change the equipment of any exercise in Settings → Exercises.
 - **Calorie rule**: compares 7-day averages over the last 3 weeks and needs at least 3 weigh-ins in each week. Below that it says "not enough data".
 
 ## Files
 
 ```
-index.html             app shell + bottom tab bar
+index.html             app shell: tab bar, rest timer bar, toast, bottom sheet
 manifest.webmanifest   PWA manifest (name, icons, colours)
 sw.js                  service worker (offline cache)
-css/app.css            dark, phone-first styles
-js/app.js              UI: screens, routing, events
+css/app.css            design tokens and all styles
+js/app.js              routing between screens
+js/core.js             shared state, event wiring, sheets, toasts, undo
+js/screen-*.js         one file per screen: train, paste, history (+ report), progress, body, settings
+js/workout.js          workout in progress: suggestions, ticking sets, finishing
+js/editor.js           preview / edit table rows → saved entries
+js/numpad.js           bottom-sheet number pad
+js/rest.js             rest timer
+js/swipe.js            swipe-to-delete
+js/ui.js, icons.js     headers, exercise picker, file saving, line icons
 js/parser.js           notes parser + fuzzy exercise matching
 js/stats.js            loads, volume, PRs, progression, weekly check, body weight
 js/report.js           session report + copyable text
 js/chart.js            small SVG line chart with tap tooltip
-js/store.js            localStorage, backup export/import
+js/store.js            localStorage, data upgrades, backup export/import
 js/library.js          default exercise library
 js/util.js             dates, formatting helpers
 icons/                 app icons

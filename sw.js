@@ -3,13 +3,27 @@
  * Strategy: cache-first for our own files, refreshed in the background (stale-while-revalidate).
  * Bump CACHE when you change files, so phones pick up the new version.
  */
-const CACHE = 'gym-log-v1';
+const CACHE = 'gym-log-v2';
 const ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './css/app.css',
   './js/app.js',
+  './js/core.js',
+  './js/ui.js',
+  './js/icons.js',
+  './js/numpad.js',
+  './js/swipe.js',
+  './js/rest.js',
+  './js/screen-train.js',
+  './js/screen-paste.js',
+  './js/screen-history.js',
+  './js/screen-progress.js',
+  './js/screen-body.js',
+  './js/screen-settings.js',
+  './js/workout.js',
+  './js/editor.js',
   './js/util.js',
   './js/library.js',
   './js/parser.js',

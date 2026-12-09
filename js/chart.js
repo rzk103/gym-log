@@ -3,15 +3,16 @@
  * One y-axis only (all series share the same unit: kg).
  *
  * lineChart(container, {
- *   series: [{ name, color, points: [{ x: 'YYYY-MM-DD', y: number }], line: true, dots: true }],
+ *   series: [{ name, color, points: [{ x: 'YYYY-MM-DD', y: number }], line: true, dots: true, dash: false }],
  *   unit: 'kg',
  * })
  */
 
 import { parseISODate, fmtDate, fmtNum, esc } from './util.js';
 
-// Categorical colors validated for the dark surface (blue, orange). Fixed order, never cycled.
-export const SERIES_COLORS = ['#338ced', '#e76624'];
+// One accent + one neutral (no rainbow). The grey series is also dashed, so colour is never the only cue.
+export const CHART_ACCENT = '#FF6A1A';
+export const CHART_GREY = '#8E8E93';
 
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -32,7 +33,7 @@ export function lineChart(container, { series, unit = 'kg' }) {
   container.innerHTML = '';
   const all = series.flatMap((s) => s.points);
   if (!all.length) {
-    container.innerHTML = '<p class="muted">No data yet.</p>';
+    container.innerHTML = '<p class="muted small">No data yet.</p>';
     return;
   }
 
@@ -60,7 +61,11 @@ export function lineChart(container, { series, unit = 'kg' }) {
   if (series.length > 1) {
     const legend = document.createElement('div');
     legend.className = 'chart-legend';
-    legend.innerHTML = series.map((s) => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('');
+    legend.innerHTML = series.map((s) => {
+      const kind = s.line === false ? 'dot' : s.dash ? 'dash' : '';
+      const style = kind === 'dot' ? `background:${s.color}` : `border-color:${s.color}`;
+      return `<span><span class="sw ${kind}" style="${style}"></span>${esc(s.name)}</span>`;
+    }).join('');
     container.appendChild(legend);
   }
 
@@ -90,11 +95,12 @@ export function lineChart(container, { series, unit = 'kg' }) {
       el('polyline', {
         points: pts.map((p) => `${sx(p.x)},${sy(p.y)}`).join(' '),
         fill: 'none', stroke: s.color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round',
+        ...(s.dash ? { 'stroke-dasharray': '5 4' } : {}),
       }, svg);
     }
     if (s.dots !== false) {
       for (const p of pts) {
-        el('circle', { cx: sx(p.x), cy: sy(p.y), r: s.dotRadius || 4, fill: s.color, stroke: 'var(--bg-card)', 'stroke-width': 2 }, svg);
+        el('circle', { cx: sx(p.x), cy: sy(p.y), r: s.dotRadius || 4, fill: s.color, stroke: 'var(--bg)', 'stroke-width': 2 }, svg);
       }
     }
     const last = pts[pts.length - 1];
@@ -125,7 +131,7 @@ export function lineChart(container, { series, unit = 'kg' }) {
     cross.setAttribute('x1', x); cross.setAttribute('x2', x); cross.setAttribute('visibility', 'visible');
     const rows = series.map((s) => {
       const p = s.points.find((q) => q.x === nearest);
-      return p ? `<div><i style="background:${s.color}"></i>${esc(s.name)} <b>${fmtNum(p.y)} ${unit}</b></div>` : '';
+      return p ? `<div><span class="sw" style="background:${s.color}"></span>${esc(s.name)} <b>${fmtNum(p.y)} ${unit}</b></div>` : '';
     }).join('');
     tip.innerHTML = `<div class="tip-date">${fmtDate(nearest, true)}</div>${rows}`;
     tip.hidden = false;

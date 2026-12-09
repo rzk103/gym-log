@@ -62,6 +62,23 @@ export function entryStats(entry, ex) {
   return { volume, topLoad, bestE1rm, reps, sets: entry.sets.length };
 }
 
+/** Best set of an entry: highest estimated 1RM (most reps for bodyweight sets). */
+export function bestSet(entry, ex) {
+  let best = null, score = -1;
+  for (const s of entry.sets) {
+    const load = setLoad(s, ex);
+    const sc = load > 0 ? e1rm(load, s.r) : s.r / 1000;
+    if (sc > score) { score = sc; best = s; }
+  }
+  return best;
+}
+
+/** Compact set label: "70 × 10", "2 × 30 × 8", "BW × 12". */
+export function fmtSetShort(set) {
+  if (set.side != null) return `2 × ${fmtNum(set.side, 2)} × ${set.r}`;
+  return set.w ? `${fmtNum(set.w, 2)} × ${set.r}` : `BW × ${set.r}`;
+}
+
 /* ------------------------------------------------------------------ */
 /* History lookup                                                      */
 /* ------------------------------------------------------------------ */
@@ -167,15 +184,15 @@ export function progressionAdvice(entry, ex, prior, settings) {
     if (isSide) {
       const inc = ex.equip === 'hexbar' ? (top.side < 40 ? 5 : 2.5) : (settings?.sideStep || 2.5);
       const next = top.side + inc;
-      return { kind: 'add-weight', text: `Add weight next time: +${fmtNum(inc)} kg per side → 2×${fmtNum(next, 2)} (${fmtNum(2 * next + (ex.bar || 0))} kg)` };
+      return { kind: 'add-weight', short: `Add ${fmtNum(inc)} kg / side`, text: `Add weight next time: +${fmtNum(inc)} kg per side → 2×${fmtNum(next, 2)} (${fmtNum(2 * next + (ex.bar || 0))} kg)` };
     }
-    if (!top.w) return { kind: 'add-weight', text: 'Top of the range on every set: add load (or a harder variation) next time' };
+    if (!top.w) return { kind: 'add-weight', short: 'Add load', text: 'Top of the range on every set: add load (or a harder variation) next time' };
     if (ex.equip === 'dumbbell') {
       const next = top.w + (settings?.dumbbellStep || 2.5);
-      return { kind: 'add-weight', text: `Add weight next time: next dumbbell up → ${fmtNum(next, 2)} kg` };
+      return { kind: 'add-weight', short: `Next dumbbell (${fmtNum(next, 2)} kg)`, text: `Add weight next time: next dumbbell up → ${fmtNum(next, 2)} kg` };
     }
     const inc = settings?.weightStep || 2.5;
-    return { kind: 'add-weight', text: `Add weight next time: +${fmtNum(inc)} kg → ${fmtNum(top.w + inc, 2)} kg` };
+    return { kind: 'add-weight', short: `Add ${fmtNum(inc)} kg`, text: `Add weight next time: +${fmtNum(inc)} kg → ${fmtNum(top.w + inc, 2)} kg` };
   }
 
   const prev = prior[prior.length - 1];
@@ -183,12 +200,12 @@ export function progressionAdvice(entry, ex, prior, settings) {
     const txt = isSide
       ? `2×${fmtNum(roundTo(top.side * 0.9, 1.25), 2)}`
       : top.w ? `${fmtNum(roundTo(top.w * 0.9, ex.equip === 'dumbbell' ? (settings?.dumbbellStep || 2.5) : 2.5), 2)} kg` : 'an easier variation';
-    return { kind: 'drop', text: `Below ${ex.repMin} reps two sessions in a row: drop 10 % → ${txt}, build back up` };
+    return { kind: 'drop', short: 'Drop 10 %', text: `Below ${ex.repMin} reps two sessions in a row: drop 10 % → ${txt}, build back up` };
   }
 
   const low = Math.min(...ws.map((s) => s.r));
   const goal = low < ex.repMin ? `get every set to at least ${ex.repMin}` : `push towards ${ex.repMax} on every set`;
-  return { kind: 'add-reps', text: `Add reps: stay at ${loadTxt}, ${goal} (range ${range})` };
+  return { kind: 'add-reps', short: 'Add reps', text: `Add reps: stay at ${loadTxt}, ${goal} (range ${range})` };
 }
 
 /* ------------------------------------------------------------------ */
@@ -230,13 +247,14 @@ export function weeklyCheck(state, date) {
   const to = addDays(from, 6);
   const sessions = state.sessions.filter((s) => s.date >= from && s.date <= to);
   const perGroup = setsPerGroup(sessions, exById);
-  const legDays = sessions.filter((s) => s.entries.some((e) => exById[e.exId]?.group === 'Legs')).length;
+  // Count training DAYS: two sessions logged on the same date are one session for the targets.
+  const legDays = new Set(sessions.filter((s) => s.entries.some((e) => exById[e.exId]?.group === 'Legs')).map((s) => s.date)).size;
 
   const groups = MAJOR_GROUPS.map((g) => {
     const n = perGroup[g] || 0;
     return { group: g, sets: n, status: n < 8 ? 'low' : n > 12 ? 'high' : 'ok' };
   });
-  const n = sessions.length;
+  const n = new Set(sessions.map((s) => s.date)).size;
   return {
     from, to,
     sessions: n,
