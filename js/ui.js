@@ -15,6 +15,23 @@ export function head({ title, sub = '', back = null, right = '' }) {
     ${right ? `<div class="head-actions">${right}</div>` : ''}</header>`;
 }
 
+/**
+ * Date picker that reads like the rest of the app ("Thu 10 Dec") on every phone locale.
+ * The native <input type="date"> sits invisibly on top, so a tap still opens the system picker.
+ */
+export function datePick(value, attrs = '', cls = '') {
+  return `<span class="date-pick ${cls}"><span class="date-show">${esc(fmtDate(value))}</span>${icon('calendar', 18)}` +
+    `<input type="date" value="${value}" ${attrs}></span>`;
+}
+if (typeof document !== 'undefined') {
+  const sync = (e) => {
+    const el = e.target;
+    if (el.matches?.('.date-pick input') && el.value) el.parentElement.querySelector('.date-show').textContent = fmtDate(el.value);
+  };
+  document.addEventListener('input', sync, true);
+  document.addEventListener('change', sync, true);
+}
+
 export const fmtRest = (s) => (s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'Off');
 
 /** Load as shown in the set table: "2 × 30" for per-side lifts, "70" otherwise. */
@@ -52,7 +69,7 @@ export async function saveFile(name, text) {
   const a = Object.assign(document.createElement('a'), { href: url, download: name });
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  toast('Backup saved');
+  toast(`Saved ${name}`);
 }
 
 /* ------------------------------------------------------------------ */

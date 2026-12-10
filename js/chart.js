@@ -1,10 +1,13 @@
 /**
  * Minimal SVG line chart for dark backgrounds, with a touch/hover crosshair tooltip.
- * One y-axis only (all series share the same unit: kg).
+ * One y-axis only (all series share the same unit).
  *
  * lineChart(container, {
  *   series: [{ name, color, points: [{ x: 'YYYY-MM-DD', y: number }], line: true, dots: true, dash: false }],
  *   unit: 'kg',
+ *   format: (y) => string,   // tick / label / tooltip text (default: number)
+ *   time: false,             // y is seconds: ticks on whole 5 s / 10 s / 30 s / 1 min steps
+ *   invert: false,           // lower is better (pace): small values at the top
  * })
  */
 
@@ -17,11 +20,13 @@ export const CHART_GREY = '#8E8E93';
 const NS = 'http://www.w3.org/2000/svg';
 
 /** "Nice" tick values covering [min, max]. */
-function niceTicks(min, max, count = 4) {
-  if (min === max) { min -= 1; max += 1; }
+function niceTicks(min, max, count = 4, time = false) {
+  if (min === max) { min -= time ? 10 : 1; max += time ? 10 : 1; }
   const raw = (max - min) / count;
   const mag = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw);
+  const step = time
+    ? [5, 10, 15, 20, 30, 60, 120, 300, 600, 900, 1800, 3600].find((s) => s >= raw) || 3600
+    : [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw);
   const lo = Math.floor(min / step) * step;
   const hi = Math.ceil(max / step) * step;
   const ticks = [];
@@ -29,7 +34,7 @@ function niceTicks(min, max, count = 4) {
   return ticks;
 }
 
-export function lineChart(container, { series, unit = 'kg' }) {
+export function lineChart(container, { series, unit = 'kg', format = (v) => fmtNum(v), time = false, invert = false }) {
   container.innerHTML = '';
   const all = series.flatMap((s) => s.points);
   if (!all.length) {
@@ -44,11 +49,12 @@ export function lineChart(container, { series, unit = 'kg' }) {
   const xs = all.map((p) => parseISODate(p.x).getTime());
   let x0 = Math.min(...xs), x1 = Math.max(...xs);
   if (x0 === x1) { x0 -= 86400000 * 3; x1 += 86400000 * 3; }
-  const ticks = niceTicks(Math.min(...all.map((p) => p.y)), Math.max(...all.map((p) => p.y)));
+  const ticks = niceTicks(Math.min(...all.map((p) => p.y)), Math.max(...all.map((p) => p.y)), 4, time);
   const y0 = ticks[0], y1 = ticks[ticks.length - 1];
 
   const sx = (d) => pad.l + ((parseISODate(d).getTime() - x0) / (x1 - x0)) * (W - pad.l - pad.r);
-  const sy = (v) => pad.t + (1 - (v - y0) / (y1 - y0)) * (H - pad.t - pad.b);
+  const frac = (v) => (v - y0) / (y1 - y0);
+  const sy = (v) => pad.t + (invert ? frac(v) : 1 - frac(v)) * (H - pad.t - pad.b);
 
   const el = (tag, attrs, parent) => {
     const n = document.createElementNS(NS, tag);
@@ -77,7 +83,7 @@ export function lineChart(container, { series, unit = 'kg' }) {
   // Recessive grid + y labels
   for (const t of ticks) {
     el('line', { x1: pad.l, x2: W - pad.r, y1: sy(t), y2: sy(t), class: 'grid' }, svg);
-    el('text', { x: pad.l - 6, y: sy(t) + 4, class: 'axis', 'text-anchor': 'end' }, svg).textContent = fmtNum(t);
+    el('text', { x: pad.l - 6, y: sy(t) + 4, class: 'axis', 'text-anchor': 'end' }, svg).textContent = format(t);
   }
   // x labels: first and last date (and middle if wide enough)
   const dates = [...new Set(all.map((p) => p.x))].sort();
@@ -104,7 +110,7 @@ export function lineChart(container, { series, unit = 'kg' }) {
       }
     }
     const last = pts[pts.length - 1];
-    if (last) endLabels.push({ y: sy(last.y), x: sx(last.x), text: `${fmtNum(last.y)}`, color: s.color });
+    if (last) endLabels.push({ y: sy(last.y), x: sx(last.x), text: format(last.y), color: s.color });
   });
 
   // Direct value labels at line ends, nudged apart if they collide
@@ -131,7 +137,7 @@ export function lineChart(container, { series, unit = 'kg' }) {
     cross.setAttribute('x1', x); cross.setAttribute('x2', x); cross.setAttribute('visibility', 'visible');
     const rows = series.map((s) => {
       const p = s.points.find((q) => q.x === nearest);
-      return p ? `<div><span class="sw" style="background:${s.color}"></span>${esc(s.name)} <b>${fmtNum(p.y)} ${unit}</b></div>` : '';
+      return p ? `<div><span class="sw" style="background:${s.color}"></span>${esc(s.name)} <b>${esc(format(p.y))} ${esc(unit)}</b></div>` : '';
     }).join('');
     tip.innerHTML = `<div class="tip-date">${fmtDate(nearest, true)}</div>${rows}`;
     tip.hidden = false;

@@ -6,7 +6,7 @@
  * The deploy workflow stamps the commit id into BUILD, so each deploy is a new version on its own.
  * When testing locally, bump VERSION after changing files.
  */
-const VERSION = 3;
+const VERSION = 4;
 const BUILD = '__BUILD__';
 const CACHE = `gym-log-v${VERSION}-${BUILD}`;
 const ASSETS = [
@@ -28,6 +28,11 @@ const ASSETS = [
   './js/screen-body.js',
   './js/screen-settings.js',
   './js/workout.js',
+  './js/sets-ui.js',
+  './js/week-ui.js',
+  './js/cardio.js',
+  './js/screen-cardio.js',
+  './js/progress-cardio.js',
   './js/editor.js',
   './js/util.js',
   './js/library.js',

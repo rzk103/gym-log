@@ -4,7 +4,7 @@
 
 import { app, actions, commit, rerender, withUndo, toast, haptic, openSheet, closeSheet } from './core.js';
 import { icon } from './icons.js';
-import { head } from './ui.js';
+import { head, datePick } from './ui.js';
 import { openNumpad } from './numpad.js';
 import { lineChart, CHART_ACCENT, CHART_GREY } from './chart.js';
 import { bodyweightAnalysis, rollingAverage } from './stats.js';
@@ -89,7 +89,7 @@ function logFor(date) {
 actions['bw-log'] = (el) => logFor(el.dataset.date);
 
 actions['bw-other-day'] = () => openSheet(`<div class="sheet-title">Weigh-in date</div>
-  <input class="input" type="date" id="bw-date" value="${addDays(today(), -1)}" max="${today()}">
+  ${datePick(addDays(today(), -1), `id="bw-date" max="${today()}" aria-label="Date"`, 'input')}
   <button class="btn btn-primary" style="margin-top:16px" data-act="bw-other-go">Next</button>`, { label: 'Weigh-in date' });
 actions['bw-other-go'] = () => {
   const d = document.getElementById('bw-date').value;

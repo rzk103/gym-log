@@ -152,3 +152,63 @@ export function workoutFromSession(state, session, date, now = Date.now()) {
   }
   return w;
 }
+
+/* ------------------------------------------------------------------ */
+/* Removing and moving (shared by the live workout and the editors)    */
+/* ------------------------------------------------------------------ */
+
+const blockOf = (w, blockKey) => w.exercises.find((b) => b.key === blockKey);
+
+/**
+ * Remove one set (ticked or not). An exercise always keeps at least one row: removing its
+ * last set leaves one empty set. Returns what restoreSet needs to put it back exactly.
+ */
+export function removeSet(w, blockKey, setKey) {
+  const block = blockOf(w, blockKey);
+  const index = block ? block.sets.findIndex((s) => s.key === setKey) : -1;
+  if (index < 0) return null;
+  const [set] = block.sets.splice(index, 1);
+  let placeholderKey = null;
+  if (!block.sets.length) {
+    const blank = emptySet();
+    block.sets.push(blank);
+    placeholderKey = blank.key;
+  }
+  return { blockKey, index, set, placeholderKey };
+}
+
+/** Undo removeSet: same position, same values (the empty placeholder row goes away again). */
+export function restoreSet(w, undo) {
+  const block = undo && blockOf(w, undo.blockKey);
+  if (!block) return false;
+  if (undo.placeholderKey) {
+    const i = block.sets.findIndex((s) => s.key === undo.placeholderKey);
+    const p = block.sets[i];
+    if (p && p.kg == null && p.reps == null && !p.done) block.sets.splice(i, 1);
+  }
+  block.sets.splice(Math.min(undo.index, block.sets.length), 0, undo.set);
+  return true;
+}
+
+/** Remove a whole exercise; returns what restoreBlock needs. */
+export function removeBlock(w, blockKey) {
+  const index = w.exercises.findIndex((b) => b.key === blockKey);
+  if (index < 0) return null;
+  const [block] = w.exercises.splice(index, 1);
+  return { index, block };
+}
+
+export function restoreBlock(w, undo) {
+  if (!undo) return false;
+  w.exercises.splice(Math.min(undo.index, w.exercises.length), 0, undo.block);
+  return true;
+}
+
+/** Move an exercise up (-1) or down (+1). Returns false at the ends. */
+export function moveBlock(w, blockKey, d) {
+  const i = w.exercises.findIndex((b) => b.key === blockKey);
+  const j = i + d;
+  if (i < 0 || j < 0 || j >= w.exercises.length) return false;
+  [w.exercises[i], w.exercises[j]] = [w.exercises[j], w.exercises[i]];
+  return true;
+}

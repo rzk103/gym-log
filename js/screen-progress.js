@@ -7,15 +7,23 @@ import { icon } from './icons.js';
 import { head, openExercisePicker } from './ui.js';
 import { lineChart, CHART_ACCENT, CHART_GREY } from './chart.js';
 import { exerciseHistory, entryStats, sortedSessions, bestSet, fmtSetShort } from './stats.js';
+import { renderCardioProgress } from './progress-cardio.js';
 import { fmtDate, fmtNum, esc } from './util.js';
 
 const trainedIds = () => app.state.exercises.filter((e) => exerciseHistory(app.state, e.id).length).map((e) => e.id);
 
+const VIEWS = { strength: 'Strength', cardio: 'Cardio' };
+const viewSeg = (view) => `<div class="seg" role="radiogroup" aria-label="Progress view">${Object.entries(VIEWS).map(([k, l]) =>
+  `<button class="${k === view ? 'on' : ''}" role="radio" aria-checked="${k === view}" data-act="progress-view" data-v="${k}">${l}</button>`).join('')}</div>`;
+actions['progress-view'] = (el) => { app.ui.progressView = el.dataset.v; rerender(); };
+
 export function renderProgress() {
+  const view = app.ui.progressView === 'cardio' ? 'cardio' : 'strength';
+  if (view === 'cardio') return renderCardioProgress(viewSeg(view));
   const $app = document.getElementById('app');
   const ids = trainedIds();
   if (!ids.length) {
-    $app.innerHTML = `${head({ title: 'Progress' })}<p class="empty">Log a few workouts to see your progress here.</p>`;
+    $app.innerHTML = `${head({ title: 'Progress' })}${viewSeg(view)}<p class="empty">Log a few workouts to see your progress here.</p>`;
     return;
   }
   if (!ids.includes(app.ui.progressEx)) {
@@ -30,7 +38,7 @@ export function renderProgress() {
   const first = pts[0], last = pts[pts.length - 1];
   const change = pts.length > 1 && first.bestE1rm ? ((last.bestE1rm - first.bestE1rm) / first.bestE1rm) * 100 : null;
 
-  $app.innerHTML = `${head({ title: 'Progress' })}
+  $app.innerHTML = `${head({ title: 'Progress' })}${viewSeg(view)}
     <button class="picker-btn" data-act="progress-pick" aria-label="Choose exercise">
       <span>${esc(ex.name)}</span><span class="faint">${icon('chevronDown', 22)}</span></button>
     <div class="kpis">

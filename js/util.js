@@ -81,3 +81,25 @@ export function normalizeText(s) {
     .replace(/\s+/g, ' ')
     .trim();
 }
+
+/**
+ * Local date-time in ISO 8601: "2026-12-03T17:57:05", or with the UTC offset
+ * ("2026-12-03T17:57:05+01:00") when withOffset is true. Never converted to UTC.
+ */
+export function localDateTime(ms, withOffset = false) {
+  const d = new Date(ms);
+  const p = (n) => String(n).padStart(2, '0');
+  let s = `${toISODate(d)}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  if (withOffset) {
+    const off = -d.getTimezoneOffset();
+    s += `${off >= 0 ? '+' : '-'}${p(Math.floor(Math.abs(off) / 60))}:${p(Math.abs(off) % 60)}`;
+  }
+  return s;
+}
+
+/** "2026-12-03T17:57[:05]" (local, no zone) -> epoch ms, or null. */
+export function parseLocalDateTime(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/.exec(s || '');
+  if (!m) return null;
+  return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)).getTime();
+}

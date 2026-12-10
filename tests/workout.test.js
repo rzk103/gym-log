@@ -5,7 +5,7 @@ import { defaultState } from '../js/store.js';
 import {
   newWorkout, addExercise, addSet, suggestion, toggleSet, finishWorkout, workoutFromSession, restFor, workoutCounts,
 } from '../js/workout.js';
-import { rowFromParsed, rowsToEntries, validateRow, rowsFromEntry } from '../js/editor.js';
+import { blocksFromParsed, blocksToEntries, blocksFromSession, validateBlock } from '../js/editor.js';
 import { parseWorkoutText } from '../js/parser.js';
 
 function stateWithHistory() {
@@ -76,19 +76,25 @@ test('repeat last session and rest time', () => {
   assert.equal(restFor(st, 'smith-squat'), 180);
 });
 
-test('row editor: parse → rows → entries, new exercise created, errors block', () => {
+test('editor: parse → blocks → entries, new exercise created, errors block', () => {
   const st = defaultState();
   const { rows } = parseWorkoutText('Smith squat: 2×30 → 8, 8, 7\nBulgarian split squat 12 → 10 10 8\nLat machine : 70', st.exercises, { refDate: '2026-12-09' });
-  const er = rows.map(rowFromParsed);
-  assert.equal(rowsToEntries(st, er).errors, 2);       // new exercise w/o group + lat w/o reps
-  er[1].newGroup = 'Legs';
-  er[2].repsText = '10 10 8';
-  const { entries } = rowsToEntries(st, er);
+  const blocks = blocksFromParsed(rows);
+  assert.equal(blocksToEntries(st, blocks).errors, 2);       // new exercise w/o group + lat w/o reps
+  blocks[1].newGroup = 'Legs';
+  blocks[2].sets[0].reps = 10;
+  const { entries } = blocksToEntries(st, blocks);
   assert.deepEqual(entries[0], { exId: 'smith-squat', sets: [{ side: 30, r: 8 }, { side: 30, r: 8 }, { side: 30, r: 7 }] });
   const bulg = st.exercises.find((e) => e.name === 'Bulgarian split squat');
   assert.equal(bulg.group, 'Legs');
   assert.deepEqual(entries[1].sets, [{ w: 12, r: 10 }, { w: 12, r: 10 }, { w: 12, r: 8 }]);
-  assert.equal(validateRow({ ...er[0], loadText: 'abc' }).level, 'error');
-  // round trip saved entry -> rows
-  assert.deepEqual(rowsFromEntry(st, entries[0]).map((r) => [r.loadText, r.repsText, r.perSide]), [['30', '8, 8, 7', true]]);
+  assert.deepEqual(entries[2].sets, [{ w: 70, r: 10 }]);
+  // Saving twice does not create the new exercise twice
+  blocksToEntries(st, blocks);
+  assert.equal(st.exercises.filter((e) => e.name === 'Bulgarian split squat').length, 1);
+  // round trip saved session -> blocks (per-side load stays per side)
+  const back = blocksFromSession(st, { entries: [entries[0]] });
+  assert.deepEqual(back[0].sets.map((x) => [x.kg, x.reps]), [[30, 8], [30, 8], [30, 7]]);
+  assert.equal(back[0].perSide, true);
+  assert.equal(validateBlock(back[0]).level, 'ok');
 });

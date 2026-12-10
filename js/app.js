@@ -6,7 +6,7 @@
  *   #train                  start / live workout
  *   #paste, #paste/preview  paste from notes → editable preview
  *   #settings, #settings/exercises, #exercise/<id|new>
- *   #history, #report/<id>, #edit/<id>
+ *   #history, #report/<id>, #edit/<id>, #cardio/<id>
  *   #progress, #body
  * Old v1 links (#log, #library, #weight) are redirected.
  */
@@ -17,6 +17,7 @@ import { initRest } from './rest.js';
 import { renderTrain } from './screen-train.js';
 import { renderPaste, renderEditSession } from './screen-paste.js';
 import { renderHistory, renderReport } from './screen-history.js';
+import { renderCardio } from './screen-cardio.js';
 import { renderProgress } from './screen-progress.js';
 import { renderBody } from './screen-body.js';
 import { renderSettings, renderExerciseForm } from './screen-settings.js';
@@ -29,6 +30,7 @@ const ROUTES = {
   history: { tab: 'history', title: 'History', render: renderHistory },
   report: { tab: 'history', title: 'Workout report', render: renderReport },
   edit: { tab: 'history', title: 'Edit workout', render: renderEditSession, full: true },
+  cardio: { tab: 'history', title: 'Cardio', render: renderCardio },
   progress: { tab: 'progress', title: 'Progress', render: renderProgress },
   body: { tab: 'body', title: 'Body', render: renderBody },
 };

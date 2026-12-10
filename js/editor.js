@@ -1,107 +1,110 @@
 /**
- * Row editor shared by "Paste from notes" (preview) and "Edit session".
- * One row = one exercise at one load. Pure functions over the state object.
+ * Editor for "Paste from notes" (preview) and "Edit session". It uses the same exercise /
+ * set blocks as the live workout (see workout.js), so sets are added, edited, removed and
+ * undone the same way everywhere. Pure functions over the state object (no DOM).
  *
- * Row = { key, raw, exId ('' | id | '__new'), newName, newGroup, perSide,
- *         loadText, repsText, issues[], level: 'ok'|'warn'|'error' }
+ * Doc = { kind: 'paste' | 'edit', sessionId?, date, skipped: [], exercises: [Block] }
+ * Block = { key, exId ('' | id | '__new'), newName, newGroup, perSide, raw, parseIssues: [],
+ *           sets: [{ key, kg: number|null, reps: number|null, done: true }] }
+ * kg is per side for per-side lifts (same as the live workout). Sets without reps are not saved.
  */
 
-import { parseRepsText, parseNumber } from './parser.js';
-import { groupSets } from './stats.js';
-import { fmtNum, uid } from './util.js';
+import { emptySet } from './workout.js';
+import { uid } from './util.js';
 
-/** Parser row -> editor row. */
-export function rowFromParsed(r) {
+const setOf = (kg, reps) => ({ key: uid(), kg: kg ?? null, reps: Number.isFinite(reps) && reps > 0 ? reps : null, done: true });
+
+/** Parser rows -> blocks. Rows of one line for the same exercise (pyramids) share a block. */
+export function blocksFromParsed(rows) {
+  const blocks = [];
+  for (const r of rows) {
+    const exId = r.exerciseId || '__new';
+    const last = blocks[blocks.length - 1];
+    const sets = r.reps.length ? r.reps.map((reps) => setOf(r.load, reps)) : [setOf(r.load, null)];
+    if (last && last.raw === r.raw && last.exId === exId && exId !== '__new') {
+      last.sets.push(...sets);
+      last.parseIssues.push(...r.issues.filter((i) => !last.parseIssues.includes(i)));
+      continue;
+    }
+    blocks.push({
+      key: uid(), exId, newName: r.exerciseId ? '' : r.nameText, newGroup: '', perSide: !!r.perSide,
+      raw: r.raw, parseIssues: [...r.issues], sets,
+    });
+  }
+  return blocks;
+}
+
+/** Saved session -> blocks (one per entry). */
+export function blocksFromSession(state, session) {
+  return session.entries.map((e) => {
+    const ex = state.exercises.find((x) => x.id === e.exId);
+    return {
+      key: uid(), exId: ex ? e.exId : '', newName: '', newGroup: '', perSide: ex ? !!ex.perSide : e.sets.some((s) => s.side != null),
+      raw: '', parseIssues: ex ? [] : ['Exercise was deleted. Choose one.'],
+      sets: e.sets.map((s) => setOf(s.side ?? s.w ?? 0, s.r)),
+    };
+  });
+}
+
+/** New editor block for an exercise picked from the list. */
+export function newBlock(state, exId, nSets = 1) {
+  const ex = state.exercises.find((x) => x.id === exId);
   return {
-    key: uid(),
-    raw: r.raw,
-    exId: r.exerciseId || '__new',
-    newName: r.exerciseId ? '' : r.nameText,
-    newGroup: '',
-    perSide: r.perSide,
-    loadText: r.load != null ? fmtNum(r.load, 2) : '',
-    repsText: r.reps.join(', '),
-    issues: r.issues,
-    level: r.level,
+    key: uid(), exId, newName: '', newGroup: '', perSide: !!ex?.perSide, raw: '', parseIssues: [],
+    sets: Array.from({ length: nSets }, () => ({ ...emptySet(), done: true })),
   };
 }
 
-/** Saved entry -> editor rows (one per load). */
-export function rowsFromEntry(state, entry) {
-  const ex = state.exercises.find((e) => e.id === entry.exId);
-  return groupSets(entry, ex).map((g) => ({
-    key: uid(),
-    raw: '',
-    exId: ex ? entry.exId : '',
-    newName: '', newGroup: '',
-    perSide: g.set.side != null,
-    loadText: fmtNum(g.set.side != null ? g.set.side : (g.set.w || 0), 2),
-    repsText: g.reps.join(', '),
-    issues: ex ? [] : ['Exercise was deleted. Choose one.'],
-    level: ex ? 'ok' : 'error',
-  }));
-}
+const filled = (s) => s.reps != null && s.reps > 0;
 
-export function blankRow() {
-  return { key: uid(), raw: '', exId: '', newName: '', newGroup: '', perSide: false, loadText: '', repsText: '', issues: ['Choose an exercise'], level: 'error' };
-}
-
-/** Validation after the user edits a row. */
-export function validateRow(row) {
-  const issues = [];
-  let level = 'ok';
-  const err = (m) => { issues.push(m); level = 'error'; };
-  const warn = (m) => { issues.push(m); if (level === 'ok') level = 'warn'; };
-  if (!row.exId) err('Choose an exercise');
-  if (row.exId === '__new') {
-    if (!row.newName.trim()) err('Name the new exercise');
-    if (!row.newGroup) err('Choose a muscle group');
+/**
+ * Problems with a block. level 'error' blocks saving; 'warn' is shown but saves.
+ * @returns { issues: [string], level: 'ok' | 'warn' | 'error' }
+ */
+export function validateBlock(block) {
+  const errors = [];
+  const warns = [];
+  if (!block.exId) errors.push('Choose an exercise');
+  if (block.exId === '__new') {
+    if (!block.newName.trim()) errors.push('Name the new exercise');
+    if (!block.newGroup) errors.push('Choose a muscle group');
   }
-  const load = row.loadText.trim() === '' ? null : parseNumber(row.loadText);
-  if (row.loadText.trim() !== '' && load == null) err('Weight is not a number');
-  else if (load == null) warn('No weight (bodyweight?)');
-  if (!parseRepsText(row.repsText).length) err('No reps');
-  return { issues, level };
-}
-
-/** Values the row would save, for display. */
-export function rowValues(state, row) {
-  const ex = state.exercises.find((e) => e.id === row.exId);
-  const load = parseNumber(row.loadText);
-  const reps = parseRepsText(row.repsText);
-  const total = row.perSide && load != null ? 2 * load + (ex?.bar || 0) : load;
-  return { ex, load, reps, total };
+  const noReps = block.sets.map((s, i) => (!filled(s) && s.kg != null ? `Set ${i + 1}: no reps` : null)).filter(Boolean);
+  errors.push(...noReps);
+  if (!block.sets.some(filled) && !noReps.length) errors.push('No reps');
+  else if (block.sets.some((s) => filled(s) && s.kg == null)) warns.push('No weight (bodyweight?)');
+  if (errors.length) return { issues: errors, level: 'error' };
+  const all = [...block.parseIssues, ...warns];
+  return { issues: all, level: all.length ? 'warn' : 'ok' };
 }
 
 /**
- * Rows -> session entries, creating new exercises in state as needed.
- * @returns { entries } or { errors: number } when red rows remain
+ * Blocks -> session entries, creating new exercises in state as needed.
+ * @returns { entries } or { errors: number } when some blocks can't be saved
  */
-export function rowsToEntries(state, rows) {
-  rows.forEach((r) => Object.assign(r, validateRow(r)));
-  const errors = rows.filter((r) => r.level === 'error').length;
+export function blocksToEntries(state, blocks) {
+  const errors = blocks.filter((b) => validateBlock(b).level === 'error').length;
   if (errors) return { errors };
-
   const entries = [];
-  for (const r of rows) {
-    let exId = r.exId;
+  for (const b of blocks) {
+    let exId = b.exId;
     if (exId === '__new') {
-      const name = r.newName.trim();
+      const name = b.newName.trim();
       const existing = state.exercises.find((e) => e.name.toLowerCase() === name.toLowerCase());
       if (existing) exId = existing.id;
       else {
         const ex = {
-          id: uid(), name, group: r.newGroup,
-          equip: r.perSide ? 'barbell' : 'machine', perSide: r.perSide, bar: r.perSide ? 20 : 0,
+          id: uid(), name, group: b.newGroup,
+          equip: b.perSide ? 'barbell' : 'machine', perSide: b.perSide, bar: b.perSide ? 20 : 0,
           repMin: 8, repMax: 12, aliases: [],
         };
         state.exercises.push(ex);
         exId = ex.id;
       }
+      b.exId = exId; // a second save must not create it twice
     }
-    const load = parseNumber(r.loadText) ?? 0;
-    const perSide = state.exercises.find((e) => e.id === exId)?.perSide ?? r.perSide;
-    const sets = parseRepsText(r.repsText).map((reps) => (perSide ? { side: load, r: reps } : { w: load, r: reps }));
+    const perSide = state.exercises.find((e) => e.id === exId)?.perSide ?? b.perSide;
+    const sets = b.sets.filter(filled).map((s) => (perSide ? { side: s.kg ?? 0, r: s.reps } : { w: s.kg ?? 0, r: s.reps }));
     const entry = entries.find((e) => e.exId === exId);
     if (entry) entry.sets.push(...sets);
     else entries.push({ exId, sets });

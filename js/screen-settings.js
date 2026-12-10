@@ -6,7 +6,7 @@ import { app, actions, changes, commit, rerender, go, exById, toast, withUndo, o
 import { icon } from './icons.js';
 import { head, fmtRest, groupOptions, saveFile } from './ui.js';
 import { GROUPS, EQUIPMENT } from './library.js';
-import { exportJSON, importJSON, defaultState, PRE_UPGRADE_KEY } from './store.js';
+import { exportJSON, importJSON, exportFileName, defaultState, latestBackupKey } from './store.js';
 import { parseNumber } from './parser.js';
 import { today, fmtNum, esc, uid } from './util.js';
 
@@ -15,7 +15,7 @@ const REST_CHOICES = [0, 60, 90, 120, 150, 180, 240];
 export function renderSettings(arg) {
   if (arg === 'exercises') return renderExercises();
   const { profile: p, settings: s } = app.state;
-  const hasPre = !!localStorage.getItem(PRE_UPGRADE_KEY);
+  const preKey = latestBackupKey();
   const restOpts = (sel, withDefault = false) => (withDefault ? `<option value=""${sel == null ? ' selected' : ''}>Default (${fmtRest(s.restDefault)})</option>` : '') +
     REST_CHOICES.map((r) => `<option value="${r}"${r === sel ? ' selected' : ''}>${fmtRest(r)}</option>`).join('');
 
@@ -42,18 +42,18 @@ export function renderSettings(arg) {
       <div class="field-row"><label for="pf-goal">Goal</label><input id="pf-goal" data-change="setting" data-k="profile.goal" value="${esc(p.goal)}"></div>
     </div>
 
-    <div class="section-title">Backup<span class="count">${app.state.sessions.length} workouts · ${app.state.bodyweights.length} weigh-ins</span></div>
+    <div class="section-title">Data<span class="count">${app.state.sessions.length} workouts · ${app.state.cardio.length} cardio · ${app.state.bodyweights.length} weigh-ins</span></div>
     <div class="list">
-      <button class="li" data-act="export"><span class="li-icon">${icon('download')}</span><div class="li-main"><div class="li-title">Export backup</div>
-        <div class="li-sub">Save a JSON file to Files or Drive</div></div></button>
-      <button class="li" data-act="import"><span class="li-icon">${icon('upload')}</span><div class="li-main"><div class="li-title">Import backup</div>
-        <div class="li-sub">Replaces the data on this phone</div></div></button>
-      ${hasPre ? `<button class="li" data-act="export-pre"><span class="li-icon">${icon('history')}</span><div class="li-main"><div class="li-title">Copy from before the update</div>
-        <div class="li-sub">Your data exactly as it was before the redesign</div></div></button>` : ''}
+      <button class="li" data-act="export"><span class="li-icon">${icon('download')}</span><div class="li-main"><div class="li-title">Export</div>
+        <div class="li-sub">Everything in one file: ${exportFileName(today())}</div></div></button>
+      <button class="li" data-act="import"><span class="li-icon">${icon('upload')}</span><div class="li-main"><div class="li-title">Import</div>
+        <div class="li-sub">Replaces the data on this phone. Old and new files work.</div></div></button>
+      ${preKey ? `<button class="li" data-act="export-pre"><span class="li-icon">${icon('history')}</span><div class="li-main"><div class="li-title">Copy from before the update</div>
+        <div class="li-sub">Your data exactly as it was before the last update</div></div></button>` : ''}
       <button class="li" data-act="erase"><span class="li-icon down">${icon('trash')}</span><div class="li-main"><div class="li-title down">Erase all data</div></div></button>
     </div>
     <input type="file" id="import-file" accept="application/json,.json" hidden data-change="import-file">
-    <p class="small faint" style="margin-top:16px">Your data is stored only on this phone. Export a backup now and then.</p>`;
+    <p class="small faint" style="margin-top:16px">Your data is stored only on this phone. Export now and then.</p>`;
 }
 
 changes.setting = (el) => {
@@ -66,8 +66,11 @@ changes.setting = (el) => {
   toast('Saved');
 };
 
-actions.export = () => saveFile(`gym-log-backup-${today()}.json`, exportJSON(app.state));
-actions['export-pre'] = () => saveFile('gym-log-backup-before-update.json', localStorage.getItem(PRE_UPGRADE_KEY));
+actions.export = () => saveFile(exportFileName(today()), exportJSON(app.state));
+actions['export-pre'] = () => {
+  const key = latestBackupKey();
+  if (key) saveFile(`gym-log-before-update-${today()}.json`, localStorage.getItem(key));
+};
 actions.import = () => document.getElementById('import-file').click();
 
 changes['import-file'] = async (el) => {
@@ -78,18 +81,18 @@ changes['import-file'] = async (el) => {
   try { next = importJSON(await file.text()); } catch (e) { toast(e.message); return; }
   app.ui.pendingImport = next;
   openSheet(`<div class="sheet-title">Replace all data?</div>
-    <p class="muted">The backup has ${next.sessions.length} workouts, ${next.bodyweights.length} weigh-ins and ${next.exercises.length} exercises. It replaces everything on this phone.</p>
+    <p class="muted">The file has ${next.sessions.length} workouts, ${next.cardio.length} cardio activities, ${next.bodyweights.length} weigh-ins and ${next.exercises.length} exercises. It replaces everything on this phone.</p>
     <div class="btn-row" style="margin-top:16px"><button class="btn" data-act="sheet-close">Cancel</button>
     <button class="btn btn-primary" data-act="import-confirm">Replace</button></div>`, { label: 'Import backup' });
 };
 actions['import-confirm'] = () => {
   const next = app.ui.pendingImport;
   closeSheet();
-  withUndo('Backup imported', () => { app.state = next; });
+  withUndo('Data imported', () => { app.state = next; });
 };
 
 actions.erase = () => openSheet(`<div class="sheet-title">Erase all data?</div>
-  <p class="muted">Deletes every workout, weigh-in and custom exercise on this phone. Export a backup first.</p>
+  <p class="muted">Deletes every workout, cardio activity, weigh-in and custom exercise on this phone. Export a backup first.</p>
   <div class="btn-row" style="margin-top:16px"><button class="btn" data-act="sheet-close">Cancel</button>
   <button class="btn" style="color:var(--down)" data-act="erase-confirm">Erase</button></div>`, { label: 'Erase all data' });
 actions['erase-confirm'] = () => {

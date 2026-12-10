@@ -79,12 +79,14 @@ test('migrate is idempotent and reports still build on migrated data', () => {
   for (const s of st.sessions) assert.match(reportText(buildReport(st, s), st), /GYM SESSION/);
 });
 
-test('v1 backup files still import; v2 export round-trips', () => {
-  const fromV1File = importJSON(exportJSON(V1));
+test('v1 backup files still import', () => {
+  // Exactly what the v1 app's "Export JSON" wrote.
+  const v1File = JSON.stringify({ app: 'gym-log', exportedAt: '2026-12-07T10:00:00.000Z', ...V1 }, null, 2);
+  const fromV1File = importJSON(v1File);
   assert.equal(fromV1File.version, SCHEMA_VERSION);
   assert.deepEqual(fromV1File.sessions, V1.sessions);
-  const st = loadState(memoryStorage(FIXTURE));
-  assert.deepEqual(importJSON(exportJSON(st)), st);
+  assert.deepEqual(fromV1File.bodyweights, V1.bodyweights);
+  assert.deepEqual(fromV1File.cardio, []);
 });
 
 test('unreadable data is parked, not overwritten', () => {

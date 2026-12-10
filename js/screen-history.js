@@ -8,6 +8,9 @@ import { head } from './ui.js';
 import { buildReport, reportText, weekInProgress, signed } from './report.js';
 import { sortedSessions, fmtSetShort } from './stats.js';
 import { MAJOR_GROUPS } from './library.js';
+import { CARDIO_TYPES, RUN_TYPES, SWIM_STYLES, cardioDate, cardioTime, fmtDuration, paceText, distanceText } from './cardio.js';
+import { TYPE_ICON } from './screen-cardio.js';
+import { weekLoadHTML } from './week-ui.js';
 import { today, fmtDate, fmtNum, esc, weekStart, addDays } from './util.js';
 
 /* ================================================================== */
@@ -21,37 +24,84 @@ function weekLabel(ws) {
   return `${fmtDate(ws).replace(/^\w+ /, '')} – ${fmtDate(addDays(ws, 6)).replace(/^\w+ /, '')}`;
 }
 
-export function renderHistory() {
-  const sessions = sortedSessions(app.state).reverse();
-  const $app = document.getElementById('app');
-  if (!sessions.length) {
-    $app.innerHTML = `${head({ title: 'History' })}<p class="empty">No workouts yet.</p><a class="btn btn-primary" href="#train">Start workout</a>`;
-    return;
+const FILTERS = { all: 'All', gym: 'Gym', run: 'Run', swim: 'Swim', golf: 'Golf' };
+
+/** Gym sessions and cardio in one list, newest first. Each item: { kind, date, sortKey, data }. */
+function timeline(filter = 'all') {
+  const items = [];
+  if (filter === 'all' || filter === 'gym') {
+    for (const s of app.state.sessions) {
+      const t = s.startedAt || s.createdAt;
+      items.push({ kind: 'gym', date: s.date, sortKey: `${s.date}T${t ? new Date(t).toTimeString().slice(0, 8) : '12:00:00'}`, data: s });
+    }
   }
-  const weeks = new Map();
-  for (const s of sessions) {
-    const ws = weekStart(s.date);
-    if (!weeks.has(ws)) weeks.set(ws, []);
-    weeks.get(ws).push(s);
+  for (const c of app.state.cardio || []) {
+    if (filter === 'all' || filter === c.type) items.push({ kind: c.type, date: cardioDate(c), sortKey: `${c.startLocal}:00`, data: c });
   }
-  $app.innerHTML = `${head({ title: 'History', sub: `${sessions.length} workout${sessions.length === 1 ? '' : 's'}` })}
-    ${[...weeks].map(([ws, list]) => {
-      const days = new Set(list.map((s) => s.date)).size;
-      return `<div class="week-head">${weekLabel(ws)} <span class="faint">· ${days} session${days === 1 ? '' : 's'}</span></div>
-        ${list.map(rowHTML).join('')}`;
-    }).join('')}`;
+  return items.sort((x, y) => (x.sortKey < y.sortKey ? 1 : x.sortKey > y.sortKey ? -1 : 0));
 }
 
-function rowHTML(s) {
+function gymRowHTML(s) {
   const sets = s.entries.reduce((a, e) => a + e.sets.length, 0);
   const groups = [...new Set(s.entries.map((e) => exById(e.exId)?.group).filter(Boolean))];
   const prs = buildReport(app.state, s).prCount;
   return `<div class="swipe" data-swipe="session-del" data-id="${s.id}"><div class="swipe-bg">Delete</div>
     <div class="swipe-fg"><a class="li" href="#report/${s.id}">
+      <span class="li-icon">${icon('dumbbell', 20)}</span>
       <div class="li-main"><div class="li-title">${fmtDate(s.date)}</div><div class="li-sub">${esc(groups.join(' · ')) || '–'}</div></div>
       <span class="li-end">${prs ? `<span class="pr-count">${prs} PR</span>` : ''}${sets} sets<span class="chev">${icon('chevronRight', 20)}</span></span>
     </a></div></div>`;
 }
+
+function cardioRowHTML(c) {
+  const sub = [c.type === 'run' ? RUN_TYPES[c.run?.sessionType] : c.type === 'swim' ? SWIM_STYLES[c.swim?.style] : c.golf?.walked == null ? null : c.golf.walked ? 'Walked' : 'Cart',
+    c.durationSec ? fmtDuration(c.durationSec) : null, paceText(c), c.avgHr ? `${c.avgHr} bpm` : null].filter(Boolean).join(' · ');
+  return `<div class="swipe" data-swipe="cardio-del" data-id="${c.id}"><div class="swipe-bg">Delete</div>
+    <div class="swipe-fg"><a class="li" href="#cardio/${c.id}">
+      <span class="li-icon">${icon(TYPE_ICON[c.type], 20)}</span>
+      <div class="li-main"><div class="li-title">${fmtDate(cardioDate(c))} <span class="li-time">${cardioTime(c)}</span></div><div class="li-sub">${esc(CARDIO_TYPES[c.type])}${sub ? ` · ${esc(sub)}` : ''}</div></div>
+      <span class="li-end">${esc(distanceText(c) || '')}<span class="chev">${icon('chevronRight', 20)}</span></span>
+    </a></div></div>`;
+}
+
+const itemHTML = (it) => (it.kind === 'gym' ? gymRowHTML(it.data) : cardioRowHTML(it.data));
+
+/** The latest n items as a titled list (Train → Recent). */
+export function timelineHTML(n, title) {
+  const items = timeline().slice(0, n);
+  return items.length ? `<div class="section-title">${esc(title)}</div><div class="list">${items.map(itemHTML).join('')}</div>` : '';
+}
+
+export function renderHistory() {
+  const filter = FILTERS[app.ui.historyFilter] ? app.ui.historyFilter : 'all';
+  const items = timeline(filter);
+  const total = timeline().length;
+  const $app = document.getElementById('app');
+  const filters = `<div class="seg seg-sm filters" role="radiogroup" aria-label="Show">${Object.entries(FILTERS).map(([k, label]) =>
+    `<button class="${k === filter ? 'on' : ''}" role="radio" aria-checked="${k === filter}" data-act="history-filter" data-v="${k}">${label}</button>`).join('')}</div>`;
+  if (!total) {
+    $app.innerHTML = `${head({ title: 'History' })}<p class="empty">Nothing logged yet.</p><a class="btn btn-primary" href="#train">Start workout</a>`;
+    return;
+  }
+  const weeks = new Map();
+  for (const it of items) {
+    const ws = weekStart(it.date);
+    if (!weeks.has(ws)) weeks.set(ws, []);
+    weeks.get(ws).push(it);
+  }
+  const nGym = app.state.sessions.length, nCardio = (app.state.cardio || []).length;
+  $app.innerHTML = `${head({ title: 'History', sub: `${nGym} workout${nGym === 1 ? '' : 's'} · ${nCardio} cardio` })}
+    ${filters}
+    ${items.length ? [...weeks].map(([ws, list]) => {
+      const gymDays = new Set(list.filter((i) => i.kind === 'gym').map((i) => i.date)).size;
+      const cardio = list.filter((i) => i.kind !== 'gym').length;
+      const count = [gymDays ? `${gymDays} gym` : '', cardio ? `${cardio} cardio` : ''].filter(Boolean).join(' · ');
+      return `<div class="week-head">${weekLabel(ws)} <span class="faint">· ${count}</span></div>
+        ${list.map(itemHTML).join('')}`;
+    }).join('') : `<p class="empty">No ${FILTERS[filter].toLowerCase()} logged yet.</p>`}`;
+}
+
+actions['history-filter'] = (el) => { app.ui.historyFilter = el.dataset.v; rerender(); };
 
 actions['session-del'] = (row) => {
   const s = app.state.sessions.find((x) => x.id === row.dataset.id);
@@ -110,29 +160,30 @@ export function renderReport(id) {
     }).join('')}
     </div>
 
-    <div class="section-title">This week${soFar}<span class="count">${fmtDate(wk.from).replace(/^\w+ /, '')} – ${fmtDate(wk.to).replace(/^\w+ /, '')}</span></div>
-    <div class="bar-row" style="grid-template-columns:1fr auto;border-top:1px solid var(--line);padding-top:8px">
-      <span>Sessions</span><span><b>${wk.sessions}</b> <span class="muted">of 3–4</span></span></div>
-    <div class="small muted" style="margin:8px 0 4px">Hard sets per muscle group · target 8–12</div>
-    ${wk.groups.map((g) => {
-      const max = 16;
-      return `<div class="bar-row"><span>${esc(g.group)}</span>
-        <span class="bar-track"><span class="target" style="left:${(8 / max) * 100}%;width:${(4 / max) * 100}%"></span>
-          <span class="fill${g.status === 'ok' ? ' ok' : ''}" style="width:${Math.min(100, (g.sets / max) * 100)}%"></span></span>
-        <span style="text-align:right;font-weight:600">${g.sets}</span><span class="st ${STATUS[g.status][1]}">${STATUS[g.status][0]}</span></div>`;
-    }).join('')}
-    ${wk.otherGroups.map((g) => `<div class="bar-row"><span class="muted">${esc(g.group)}</span><span></span><span style="text-align:right">${g.sets}</span><span class="st faint">No target</span></div>`).join('')}
-    ${wk.legWarning ? `<div class="warn-line">${icon('alert', 18)}Legs trained ${wk.legDays}× this week${soFar}. Aim for 2.</div>` : ''}
+    ${weekLoadHTML(session.date, `
+      <div class="small muted" style="margin:16px 0 4px">Hard sets per muscle group · target 8–12</div>
+      ${wk.groups.map((g) => {
+        const max = 16;
+        return `<div class="bar-row"><span>${esc(g.group)}</span>
+          <span class="bar-track"><span class="target" style="left:${(8 / max) * 100}%;width:${(4 / max) * 100}%"></span>
+            <span class="fill${g.status === 'ok' ? ' ok' : ''}" style="width:${Math.min(100, (g.sets / max) * 100)}%"></span></span>
+          <span style="text-align:right;font-weight:600">${g.sets}</span><span class="st ${STATUS[g.status][1]}">${STATUS[g.status][0]}</span></div>`;
+      }).join('')}
+      ${wk.otherGroups.map((g) => `<div class="bar-row"><span class="muted">${esc(g.group)}</span><span></span><span style="text-align:right">${g.sets}</span><span class="st faint">No target</span></div>`).join('')}
+      ${wk.legWarning ? `<div class="warn-line">${icon('alert', 18)}Legs trained ${wk.legDays}× this week${soFar}. Aim for 2.</div>` : ''}`)}
 
     ${rep.bw.avg7 != null ? `<div class="section-title">Body weight</div>
       <div class="list"><a class="li" href="#body"><div class="li-main"><div class="li-title">${fmtNum(rep.bw.avg7)} kg <span class="muted small">7-day average${rep.bw.change != null ? ` · ${signed(rep.bw.change)} kg vs last week` : ''}</span></div>
       <div class="li-sub wrap">${esc(rep.bw.rule.text)}</div></div></a></div>` : ''}
 
     <div class="list" style="margin-top:24px">
-      <a class="li" href="#edit/${id}"><span class="li-icon">${icon('pencil', 20)}</span><div class="li-main"><div class="li-title">Edit workout</div></div></a>
+      <a class="li" href="#edit/${id}" data-act="edit-session" data-id="${id}"><span class="li-icon">${icon('pencil', 20)}</span><div class="li-main"><div class="li-title">Edit workout</div></div></a>
       <button class="li" data-act="report-delete" data-id="${id}"><span class="li-icon down">${icon('trash', 20)}</span><div class="li-main"><div class="li-title down">Delete workout</div></div></button>
     </div>`;
 }
+
+/* Always start editing from the saved session (drop edits that were never saved). */
+actions['edit-session'] = (el) => { app.ui.editor = null; go(`#edit/${el.dataset.id}`); };
 
 actions['rep-toggle'] = (el) => {
   const open = app.ui.reportOpen;

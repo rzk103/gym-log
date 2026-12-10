@@ -88,6 +88,7 @@ export function withUndo(message, mutate) {
 /* ---------- bottom sheet ---------- */
 
 let sheetClose = null;
+let sheetGen = 0; // so a close animation never hides a sheet opened right after it
 
 /**
  * Open a bottom sheet with the given inner HTML.
@@ -100,6 +101,7 @@ export function openSheet(html, { onClose = null, label = 'Panel' } = {}) {
     <div class="sheet-panel" role="dialog" aria-modal="true" aria-label="${esc(label)}">
       <div class="sheet-handle" aria-hidden="true"></div>${html}</div>`;
   root.hidden = false;
+  sheetGen++;
   sheetClose = onClose;
   requestAnimationFrame(() => root.classList.add('open'));
 }
@@ -115,7 +117,8 @@ export function closeSheet() {
   root.classList.remove('open');
   const cb = sheetClose;
   sheetClose = null;
-  setTimeout(() => { root.hidden = true; root.innerHTML = ''; }, 180);
+  const gen = sheetGen;
+  setTimeout(() => { if (gen === sheetGen) { root.hidden = true; root.innerHTML = ''; } }, 180);
   cb?.();
 }
 export const sheetIsOpen = () => !document.getElementById('sheet').hidden;
