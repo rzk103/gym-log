@@ -6,7 +6,7 @@ import { app, actions, rerender, go, exById, withUndo, copyText, toast } from '.
 import { icon } from './icons.js';
 import { head } from './ui.js';
 import { buildReport, reportText, weekInProgress, signed } from './report.js';
-import { sortedSessions, fmtSetShort } from './stats.js';
+import { sortedSessions, fmtSetShort, fmtHold } from './stats.js';
 import { MAJOR_GROUPS } from './library.js';
 import { CARDIO_TYPES, RUN_TYPES, SWIM_STYLES, cardioDate, cardioTime, fmtDuration, paceText, distanceText } from './cardio.js';
 import { TYPE_ICON } from './screen-cardio.js';
@@ -136,7 +136,9 @@ export function renderReport(id) {
     <div class="stats">
       <div class="stat"><div class="v">${rep.durationMin != null ? `${rep.durationMin}<small>min</small>` : '–'}</div><div class="l">Duration</div></div>
       <div class="stat"><div class="v">${rep.totalSets}</div><div class="l">Sets</div></div>
-      <div class="stat"><div class="v">${vol}</div><div class="l">Volume</div></div>
+      ${!rep.totalVolume && rep.totalTut
+        ? `<div class="stat"><div class="v">${fmtHold(rep.totalTut)}</div><div class="l">Under tension</div></div>`
+        : `<div class="stat"><div class="v">${vol}</div><div class="l">Volume</div></div>`}
       <div class="stat"><div class="v${rep.prCount ? ' accent' : ''}">${rep.prCount}</div><div class="l">PRs</div></div>
     </div>
     <button class="btn btn-primary" style="margin-top:16px" data-act="copy-report" data-id="${id}">${icon('copy', 20)}Copy report</button>
@@ -149,11 +151,11 @@ export function renderReport(id) {
       const adv = x.advice;
       return `<button class="rep-row" data-act="rep-toggle" data-k="${id}:${i}" aria-expanded="${isOpen}">
         <div class="rep-line"><span class="name">${esc(x.ex.name)}${x.prs.list.length ? `<span class="pr-badge">PR${x.prs.list.length > 1 ? ` ×${x.prs.list.length}` : ''}</span>` : ''}</span>${delta}</div>
-        <div class="rep-line"><span class="best">Best ${esc(fmtSetShort(x.best))} · ${x.stats.sets} set${x.stats.sets === 1 ? '' : 's'}</span>
+        <div class="rep-line"><span class="best">Best ${esc(fmtSetShort(x.best, x.ex))} · ${x.stats.sets} set${x.stats.sets === 1 ? '' : 's'}</span>
           <span class="advice ${adv.kind}"><b>${esc(adv.short)}</b></span></div>
         ${isOpen ? `<div class="rep-detail">
           ${esc(x.setsText)}<br>
-          Volume ${Math.round(x.stats.volume)} kg${x.cmp ? ` · last time ${fmtDate(x.cmp.prevDate)}: ${esc(x.cmp.prevSets)}` : ' · first time logged'}<br>
+          ${x.kind === 'timed' ? `Time under tension ${fmtHold(x.stats.tut)}` : `Volume ${Math.round(x.stats.volume)} kg${x.kind === 'bodyweight_reps' ? ` (body weight ${fmtNum(rep.bodyWeight)} kg + added)` : ''}`}${x.cmp ? ` · last time ${fmtDate(x.cmp.prevDate)}: ${esc(x.cmp.prevSets)}` : ' · first time logged'}<br>
           ${x.prs.list.map((p) => `<span class="accent">PR</span> ${esc(p)}<br>`).join('')}
           ${esc(adv.text)}</div>` : ''}
       </button>`;

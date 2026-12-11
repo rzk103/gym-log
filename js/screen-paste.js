@@ -73,7 +73,7 @@ function renderEditor() {
   const ed = app.ui.editor;
   const isPaste = ed.kind === 'paste';
   const flagged = ed.exercises.filter((b) => validateBlock(b).level !== 'ok').length;
-  const sets = ed.exercises.reduce((a, b) => a + b.sets.filter((x) => x.reps > 0).length, 0);
+  const sets = ed.exercises.reduce((a, b) => a + b.sets.filter((x) => (b.kind === 'timed' ? x.sec > 0 : x.reps > 0)).length, 0);
   document.getElementById('app').innerHTML = `
     ${head({
       title: isPaste ? 'Preview' : 'Edit workout',

@@ -3,21 +3,57 @@
  * and the body-weight calorie rule. Pure functions over the state object (no DOM).
  */
 
-import { MAJOR_GROUPS } from './library.js';
+import { MAJOR_GROUPS, kindOf, holdRange } from './library.js';
 import { addDays, daysBetween, weekStart, roundTo, fmtNum } from './util.js';
+
+/* ------------------------------------------------------------------ */
+/* Exercise types                                                      */
+/* ------------------------------------------------------------------ */
+// weight_reps:     { w, r } / { side, r }      (see library.js KINDS)
+// bodyweight_reps: { w: added kg, r }          w > 0 belt / vest, w < 0 assisted (machine, band)
+// timed:           { t: seconds, w: added kg }
+
+/** "0:45", "1:05". */
+export function fmtHold(sec) {
+  const s = Math.round(sec || 0);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/** Added weight in words: "BW", "BW +10 kg", "Assisted 20 kg" (kg left out with unit = false). */
+export function fmtAdded(w, unit = true) {
+  const kg = unit ? ' kg' : '';
+  if (w > 0) return `BW +${fmtNum(w, 2)}${kg}`;
+  if (w < 0) return `Assisted ${fmtNum(-w, 2)}${kg}`;
+  return 'BW';
+}
+
+/** Body weight to use for a date: the latest weigh-in on or before it, else the first one after, else the profile. */
+export function bodyWeightOn(state, date) {
+  const list = [...(state?.bodyweights || [])].sort((a, b) => (a.date < b.date ? -1 : 1));
+  const before = list.filter((b) => !date || b.date <= date).pop();
+  return Number(before?.kg ?? list[0]?.kg ?? state?.profile?.weightKg ?? 0) || 0;
+}
+
+/** Seconds a set counts for time under tension (both sides for "each side" holds). */
+const tutOf = (set, ex) => (set.t || 0) * (ex?.eachSide ? 2 : 1);
 
 /* ------------------------------------------------------------------ */
 /* Loads                                                               */
 /* ------------------------------------------------------------------ */
 
-/** Total kg lifted for one set (per-side sets: 2 × plates + bar). */
-export function setLoad(set, ex) {
+/**
+ * Total kg moved in one set (per-side sets: 2 × plates + bar).
+ * Bodyweight sets: body weight + added kg (bw = body weight, 0 if unknown).
+ */
+export function setLoad(set, ex, bw = 0) {
+  if (kindOf(ex) !== 'weight_reps') return bw + (set.w || 0);
   if (set.side != null) return 2 * set.side + (ex?.bar || 0);
   return set.w || 0;
 }
 
-/** Display a set's load: "2×30 (75 kg)" or "70 kg" or "BW". */
+/** Display a set's load: "2×30 (75 kg)" or "70 kg" or "BW" / "BW +10 kg" / "Assisted 20 kg". */
 export function fmtLoad(set, ex) {
+  if (kindOf(ex) !== 'weight_reps') return fmtAdded(set.w);
   if (set.side != null) return `2×${fmtNum(set.side, 2)} (${fmtNum(setLoad(set, ex))} kg)`;
   return set.w ? `${fmtNum(set.w, 2)} kg` : 'BW';
 }
@@ -33,48 +69,82 @@ export function e1rm(load, reps) {
  */
 export function groupSets(entry, ex) {
   const out = [];
+  const timed = kindOf(ex) === 'timed';
   for (const s of entry.sets) {
     const last = out[out.length - 1];
     const sameLoad = last && (s.side != null
       ? last.set.side === s.side
       : last.set.side == null && (last.set.w || 0) === (s.w || 0));
-    if (sameLoad) last.reps.push(s.r);
-    else out.push({ set: s, load: setLoad(s, ex), reps: [s.r] });
+    const v = timed ? s.t : s.r;
+    if (sameLoad) last.reps.push(v);
+    else out.push({ set: s, load: setLoad(s, ex), reps: [v] });
   }
   return out;
 }
 
-/** "2×30 (75 kg) × 8, 8, 7 · 65 kg × 6" */
+/** "2×30 (75 kg) × 8, 8, 7 · 65 kg × 6" · "BW × 8, 7 · BW +5 kg × 6" · "0:45, 0:40 each side" · "+10 kg: 0:45" */
 export function fmtEntrySets(entry, ex) {
+  if (kindOf(ex) === 'timed') {
+    const side = ex?.eachSide ? ' each side' : '';
+    return groupSets(entry, ex).map((g) => `${g.set.w ? `${fmtAdded(g.set.w)}: ` : ''}${g.reps.map(fmtHold).join(', ')}${side}`).join(' · ');
+  }
   return groupSets(entry, ex).map((g) => `${fmtLoad(g.set, ex)} × ${g.reps.join(', ')}`).join(' · ');
 }
 
-/** Summary numbers for one exercise entry. Bodyweight sets count reps as volume. */
-export function entryStats(entry, ex) {
-  let volume = 0, topLoad = 0, bestE1rm = 0, reps = 0;
+/**
+ * Summary numbers for one exercise entry.
+ *   volume: kg × reps (bodyweight sets: (body weight + added) × reps, bw = body weight; timed: 0)
+ *   tut: seconds under tension (timed sets; both sides for "each side")
+ *   topLoad: heaviest kg (bodyweight / timed: most added kg, negative = assisted)
+ */
+export function entryStats(entry, ex, bw = 0) {
+  const kind = kindOf(ex);
+  let volume = 0, topLoad = -Infinity, bestE1rm = 0, reps = 0, tut = 0, bestHold = 0, bestReps = 0;
   for (const s of entry.sets) {
+    if (kind === 'timed') {
+      tut += tutOf(s, ex);
+      bestHold = Math.max(bestHold, s.t || 0);
+      topLoad = Math.max(topLoad, s.w || 0);
+      continue;
+    }
+    reps += s.r;
+    bestReps = Math.max(bestReps, s.r);
+    if (kind === 'bodyweight_reps') {
+      volume += Math.max(0, bw + (s.w || 0)) * s.r;
+      topLoad = Math.max(topLoad, s.w || 0);
+      continue;
+    }
     const load = setLoad(s, ex);
     volume += load > 0 ? load * s.r : s.r;
-    reps += s.r;
     topLoad = Math.max(topLoad, load);
     bestE1rm = Math.max(bestE1rm, e1rm(load, s.r));
   }
-  return { volume, topLoad, bestE1rm, reps, sets: entry.sets.length };
+  if (topLoad === -Infinity) topLoad = 0;
+  return { kind, volume, topLoad, bestE1rm, reps, tut, bestHold, bestReps, sets: entry.sets.length };
 }
 
-/** Best set of an entry: highest estimated 1RM (most reps for bodyweight sets). */
+/**
+ * Best set of an entry: highest estimated 1RM; bodyweight: most reps, ties -> most added kg;
+ * timed: longest hold, ties -> most added kg.
+ */
 export function bestSet(entry, ex) {
-  let best = null, score = -1;
+  const kind = kindOf(ex);
+  let best = null, score = -Infinity;
   for (const s of entry.sets) {
-    const load = setLoad(s, ex);
-    const sc = load > 0 ? e1rm(load, s.r) : s.r / 1000;
+    let sc;
+    if (kind === 'timed') sc = (s.t || 0) * 1000 + (s.w || 0);
+    else if (kind === 'bodyweight_reps') sc = s.r * 1000 + (s.w || 0);
+    else { const load = setLoad(s, ex); sc = load > 0 ? e1rm(load, s.r) : s.r / 1000; }
     if (sc > score) { score = sc; best = s; }
   }
   return best;
 }
 
-/** Compact set label: "70 × 10", "2 × 30 × 8", "BW × 12". */
-export function fmtSetShort(set) {
+/** Compact set label: "70 × 10", "2 × 30 × 8", "BW × 12", "BW +10 × 6", "Assisted 20 × 8", "0:45", "+10 kg · 0:45". */
+export function fmtSetShort(set, ex) {
+  const kind = ex ? kindOf(ex) : set.t != null ? 'timed' : 'weight_reps';
+  if (kind === 'timed') return `${set.w ? `${fmtAdded(set.w)} · ` : ''}${fmtHold(set.t)}${ex?.eachSide ? ' /side' : ''}`;
+  if (kind === 'bodyweight_reps') return `${fmtAdded(set.w, false)} × ${set.r}`;
   if (set.side != null) return `2 × ${fmtNum(set.side, 2)} × ${set.r}`;
   return set.w ? `${fmtNum(set.w, 2)} × ${set.r}` : `BW × ${set.r}`;
 }
@@ -117,6 +187,8 @@ export function historyBefore(state, exId, session) {
  */
 export function findPRs(entry, ex, prior) {
   if (!prior.length) return { firstTime: true, list: [] };
+  const kind = kindOf(ex);
+  if (kind !== 'weight_reps') return { firstTime: false, list: typedPRs(entry, ex, prior, kind) };
   const list = [];
   const cur = entryStats(entry, ex);
   let prevTop = 0, prevE1rm = 0;
@@ -150,6 +222,32 @@ export function findPRs(entry, ex, prior) {
   return { firstTime: false, list };
 }
 
+/** Bodyweight: most reps and most added weight (less assistance counts). Timed: longest hold. */
+function typedPRs(entry, ex, prior, kind) {
+  const list = [];
+  const prevSets = prior.flatMap((p) => p.entry.sets);
+  if (kind === 'timed') {
+    const cur = Math.max(...entry.sets.map((s) => s.t || 0));
+    const prev = Math.max(...prevSets.map((s) => s.t || 0));
+    if (cur > prev) list.push(`Longest hold: ${fmtHold(cur)}${ex?.eachSide ? ' per side' : ''} (was ${fmtHold(prev)})`);
+    const curW = Math.max(...entry.sets.map((s) => s.w || 0));
+    const prevW = Math.max(...prevSets.map((s) => s.w || 0));
+    if (curW > prevW && curW > 0) list.push(`Most added weight: +${fmtNum(curW, 2)} kg (was ${prevW > 0 ? `+${fmtNum(prevW, 2)} kg` : 'none'})`);
+    return list;
+  }
+  const curR = Math.max(...entry.sets.map((s) => s.r));
+  const prevR = Math.max(...prevSets.map((s) => s.r));
+  if (curR > prevR) list.push(`Most reps: ${curR} (was ${prevR})`);
+  const curW = Math.max(...entry.sets.map((s) => s.w || 0));
+  const prevW = Math.max(...prevSets.map((s) => s.w || 0));
+  if (curW > prevW) {
+    list.push(curW > 0
+      ? `Most added weight: +${fmtNum(curW, 2)} kg (was ${prevW > 0 ? `+${fmtNum(prevW, 2)} kg` : prevW < 0 ? `assisted ${fmtNum(-prevW, 2)} kg` : 'bodyweight'})`
+      : `Least assistance: ${curW < 0 ? `${fmtNum(-curW, 2)} kg` : 'none'} (was ${fmtNum(-prevW, 2)} kg)`);
+  }
+  return list;
+}
+
 /* ------------------------------------------------------------------ */
 /* Double progression advice                                           */
 /* ------------------------------------------------------------------ */
@@ -174,6 +272,9 @@ export function belowRange(entry, ex) {
  * @returns { kind: 'add-weight'|'drop'|'add-reps', text }
  */
 export function progressionAdvice(entry, ex, prior, settings) {
+  const kind = kindOf(ex);
+  if (kind === 'timed') return holdAdvice(entry, ex, prior);
+  if (kind === 'bodyweight_reps') return bodyweightAdvice(entry, ex, prior);
   const ws = workingSets(entry, ex);
   const top = ws[0];
   const isSide = top.side != null;
@@ -208,28 +309,103 @@ export function progressionAdvice(entry, ex, prior, settings) {
   return { kind: 'add-reps', short: 'Add reps', text: `Add reps: stay at ${loadTxt}, ${goal} (range ${range})` };
 }
 
+/** Bodyweight steps: +2.5 kg added, or 5 kg less assistance. */
+export const BW_ADD_STEP = 2.5;
+export const BW_ASSIST_STEP = 5;
+
+/**
+ * Bodyweight × reps (target range, default 5–12):
+ *  - every set at the top -> add 2.5 kg (or reduce assistance by 5 kg when assisted)
+ *  - below the bottom two sessions in a row -> 2.5 kg less added / 5 kg more assistance
+ *  - otherwise -> add reps
+ */
+function bodyweightAdvice(entry, ex, prior) {
+  const top = Math.max(...entry.sets.map((s) => s.w || 0));
+  const ws = entry.sets.filter((s) => (s.w || 0) === top);
+  const range = `${ex.repMin}–${ex.repMax}`;
+  const at = fmtAdded(top);
+  if (ws.every((s) => s.r >= ex.repMax)) {
+    if (top < 0) {
+      const next = Math.min(0, top + BW_ASSIST_STEP);
+      return { kind: 'add-weight', short: `Reduce assistance by ${fmtNum(Math.min(BW_ASSIST_STEP, -top))} kg`,
+        text: `Every set reached ${ex.repMax}: reduce assistance by ${fmtNum(Math.min(BW_ASSIST_STEP, -top))} kg → ${next < 0 ? `assisted ${fmtNum(-next, 2)} kg` : 'bodyweight only'}` };
+    }
+    return { kind: 'add-weight', short: `Add ${fmtNum(BW_ADD_STEP)} kg`,
+      text: `Every set reached ${ex.repMax}: add ${fmtNum(BW_ADD_STEP)} kg (belt or vest) → BW +${fmtNum(top + BW_ADD_STEP, 2)} kg` };
+  }
+  const below = (e) => {
+    const t = Math.max(...e.sets.map((s) => s.w || 0));
+    const w = e.sets.filter((s) => (s.w || 0) === t);
+    return w.filter((s) => s.r < ex.repMin).length > w.length / 2;
+  };
+  const prev = prior[prior.length - 1];
+  if (below(entry) && prev && below(prev.entry)) {
+    return top > 0
+      ? { kind: 'drop', short: `Drop ${fmtNum(BW_ADD_STEP)} kg`, text: `Below ${ex.repMin} reps two sessions in a row: take off ${fmtNum(BW_ADD_STEP)} kg → ${fmtAdded(Math.max(0, top - BW_ADD_STEP))}, build back up` }
+      : { kind: 'drop', short: `Add ${BW_ASSIST_STEP} kg assistance`, text: `Below ${ex.repMin} reps two sessions in a row: use ${BW_ASSIST_STEP} kg more assistance (assisted ${fmtNum(BW_ASSIST_STEP - top, 2)} kg) or an easier variation, build back up` };
+  }
+  const low = Math.min(...ws.map((s) => s.r));
+  const goal = low < ex.repMin ? `get every set to at least ${ex.repMin}` : `push towards ${ex.repMax} on every set`;
+  return { kind: 'add-reps', short: 'Add reps', text: `Add reps: stay at ${at}, ${goal} (range ${range})` };
+}
+
+/** Extra time per step for holds. */
+export const HOLD_STEP = 10;
+
+/**
+ * Timed holds (target, default 0:30–1:00):
+ *  - every hold at the top -> add 10 s, or add weight / a harder variation
+ *  - below the bottom two sessions in a row -> easier variation
+ *  - otherwise -> hold longer
+ */
+function holdAdvice(entry, ex, prior) {
+  const [lo, hi] = holdRange(ex);
+  const side = ex.eachSide ? ' per side' : '';
+  const ts = entry.sets.map((s) => s.t || 0);
+  if (ts.every((t) => t >= hi)) {
+    const longest = Math.max(...ts);
+    return { kind: 'add-weight', short: `Add ${HOLD_STEP} s`,
+      text: `Every hold reached ${fmtHold(hi)}${side}: add ${HOLD_STEP} s (→ ${fmtHold(longest + HOLD_STEP)}), or add weight / a harder variation and start again at ${fmtHold(lo)}` };
+  }
+  const below = (e) => e.sets.filter((s) => (s.t || 0) < lo).length > e.sets.length / 2;
+  const prev = prior[prior.length - 1];
+  if (below(entry) && prev && below(prev.entry)) {
+    return { kind: 'drop', short: 'Easier variation', text: `Under ${fmtHold(lo)} two sessions in a row: use an easier variation (or less weight), build back up to ${fmtHold(hi)}` };
+  }
+  const goal = Math.min(...ts) < lo ? `get every hold to at least ${fmtHold(lo)}` : `push towards ${fmtHold(hi)} on every hold`;
+  return { kind: 'add-reps', short: 'Hold longer', text: `Hold longer: ${goal}${side} (target ${fmtHold(lo)}–${fmtHold(hi)})` };
+}
+
 /* ------------------------------------------------------------------ */
 /* Volume comparison                                                   */
 /* ------------------------------------------------------------------ */
 
-/** Compare volume with the previous session of the exercise. ±1 % counts as "same". */
-export function compareVolume(entry, ex, prior) {
+/**
+ * Compare with the previous session of the exercise. ±1 % counts as "same".
+ * Volume for lifts (bodyweight lifts use the body weight of each day, from `state`);
+ * time under tension for timed holds (metric: 'tut').
+ */
+export function compareVolume(entry, ex, prior, state = null, date = null) {
   const prev = prior[prior.length - 1];
   if (!prev) return null;
-  const a = entryStats(entry, ex).volume;
-  const b = entryStats(prev.entry, ex).volume;
+  const timed = kindOf(ex) === 'timed';
+  const key = timed ? 'tut' : 'volume';
+  const a = entryStats(entry, ex, bodyWeightOn(state, date))[key];
+  const b = entryStats(prev.entry, ex, bodyWeightOn(state, prev.session.date))[key];
   const pct = b ? ((a - b) / b) * 100 : 0;
-  return { prevDate: prev.session.date, prevVolume: b, pct, trend: pct > 1 ? 'up' : pct < -1 ? 'down' : 'same', prevSets: fmtEntrySets(prev.entry, ex) };
+  return { metric: key, prevDate: prev.session.date, prevVolume: b, pct, trend: pct > 1 ? 'up' : pct < -1 ? 'down' : 'same', prevSets: fmtEntrySets(prev.entry, ex) };
 }
 
 /* ------------------------------------------------------------------ */
 /* Sets per muscle group & weekly check                                */
 /* ------------------------------------------------------------------ */
 
+/** Hard sets per muscle group. Timed holds (plank, dead hang…) are not counted as hard sets. */
 export function setsPerGroup(sessions, exById) {
   const out = {};
   for (const s of sessions) {
     for (const e of s.entries) {
+      if (kindOf(exById[e.exId]) === 'timed') continue;
       const g = exById[e.exId]?.group || 'Other';
       out[g] = (out[g] || 0) + e.sets.length;
     }

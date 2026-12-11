@@ -41,7 +41,7 @@ Gym Log is a tool you use between sets, one-handed and tired. Every screen must 
 ## Interaction
 
 - **Tap targets ≥ 44×44** (keys, ticks and set cells are 48).
-- **Numbers are typed on the in-app number pad**, never the phone keyboard. It has steppers (±2.5 kg, ±1 rep, ±10 s …) and modes for numbers, durations (hh:mm:ss, typed from the right) and clock times.
+- **Numbers are typed on the in-app number pad**, never the phone keyboard. It has steppers (±2.5 kg, ±1 rep, ±10 s …) and modes for numbers, durations (hh:mm:ss, typed from the right) and clock times. For bodyweight +kg it adds a **±** key (negative = assisted); the sign of the suggestion is kept while typing and shown ("−15", "Assisted 15 kg").
 - **Choices** use segmented controls (`.seg`) for 2–4 exclusive options and chips (`.chip`) for longer lists.
 - **Delete without confirmation:**
   - the trash button (grey, red when pressed) or a swipe left;
@@ -49,6 +49,8 @@ Gym Log is a tool you use between sets, one-handed and tired. Every screen must 
 
   Only "Erase all data" and "Import" (which replaces data) ask first.
 - **Warn, don't block.** Unlikely values (pace, heart rate, partial laps) show an amber note and still save. A save is blocked only when a required field is missing (duration for cardio; reps for a set with a weight).
+- **Bodyweight and timed sets** keep the same table: *+kg* shows "BW" when empty and "−20 / assisted" when negative; timed rows swap *Reps* for *Time* and add a ▶ / ■ stopwatch button (orange while running, the time cell gets an orange outline).
+- **Toggles** in settings rows are native checkboxes in the accent colour; volume is a native range slider.
 - **Bottom sheets** for anything short-lived: number pad, exercise menu, log cardio. They have a grab bar and a title. Their primary button sits at the bottom, where the thumb is.
 - **Icons**: thin line icons (Lucide style, 1.75 stroke), 18–24px, in the text colour. Activity types: dumbbell = gym, footprints = run, waves = swim, flag = golf.
 
@@ -56,4 +58,5 @@ Gym Log is a tool you use between sets, one-handed and tired. Every screen must 
 
 - One 2px orange line with 8px dots, a recessive grid and axis labels in faint text. The latest point is labelled.
 - Pace and SWOLF are plotted with **faster / lower at the top**, and the chart says so ("faster is higher").
+- Reps charts use whole-number ticks; hold charts use m:ss ticks.
 - Bars (`.bar-row`): grey track, orange for the current period.

@@ -5,13 +5,17 @@
  * Workout = {
  *   date: 'YYYY-MM-DD', startedAt: ms | null,
  *   rest: null | { endAt: ms, total: seconds, exId },
- *   exercises: [{ key, exId, sets: [{ key, kg: number|null, reps: number|null, done: boolean }] }]
+ *   stopwatch: null | { blockKey, setKey, startAt: ms }   // a timed set being held right now
+ *   exercises: [{ key, exId, sets: [{ key, kg: number|null, reps: number|null, sec: number|null, done: boolean }] }]
  * }
  * kg is plates per side for per-side exercises, otherwise total (or per-dumbbell) kg.
- * null kg / reps = not typed yet: the UI shows a suggestion (last time's set) and ticking uses it.
+ * Bodyweight and timed exercises: kg = ADDED kg (0 = bodyweight only, negative = assisted).
+ * reps is used by rep exercises, sec (seconds held) by timed exercises.
+ * null kg / reps / sec = not typed yet: the UI shows a suggestion (last time's set) and ticking uses it.
  */
 
 import { exerciseHistory, setLoad } from './stats.js';
+import { kindOf, holdRange, restGroupOf } from './library.js';
 import { uid } from './util.js';
 
 export const DEFAULT_SETS = 3;
@@ -19,7 +23,9 @@ export const DEFAULT_SETS = 3;
 /** The number shown in the kg column for a saved set. */
 export const loadOf = (set) => set.side ?? set.w ?? 0;
 
-export const emptySet = () => ({ key: uid(), kg: null, reps: null, done: false });
+export const emptySet = () => ({ key: uid(), kg: null, reps: null, sec: null, done: false });
+
+const exOf = (state, exId) => state.exercises.find((e) => e.id === exId);
 
 export function newWorkout(date, now = Date.now()) {
   return { date, startedAt: now, rest: null, exercises: [] };
@@ -51,26 +57,32 @@ export function addSet(w, blockKey) {
  * previous set in this workout, else last session's last set, else (no kg, bottom of rep range).
  */
 export function suggestion(state, block, index) {
-  const ex = state.exercises.find((e) => e.id === block.exId);
+  const ex = exOf(state, block.exId);
+  const kind = kindOf(ex);
+  const fromSaved = (p) => ({ kg: loadOf(p), reps: p.r ?? null, sec: p.t ?? null });
   const prev = previousSets(state, block.exId);
-  if (prev[index]) return { kg: loadOf(prev[index]), reps: prev[index].r };
+  if (prev[index]) return fromSaved(prev[index]);
   for (let i = index - 1; i >= 0; i--) {
     const s = block.sets[i];
-    if (s.kg != null || s.reps != null) {
+    if (s.kg != null || s.reps != null || s.sec != null) {
       const sug = suggestion(state, block, i);
-      return { kg: s.kg ?? sug.kg, reps: s.reps ?? sug.reps };
+      return { kg: s.kg ?? sug.kg, reps: s.reps ?? sug.reps, sec: s.sec ?? sug.sec };
     }
   }
   const last = prev[prev.length - 1];
-  if (last) return { kg: loadOf(last), reps: last.r };
-  return { kg: null, reps: ex?.repMin ?? 8 };
+  if (last) return fromSaved(last);
+  if (kind === 'timed') return { kg: 0, reps: null, sec: holdRange(ex)[0] };
+  return { kg: kind === 'bodyweight_reps' ? 0 : null, reps: ex?.repMin ?? 8, sec: null };
 }
 
 /** Effective values of a set: typed values, falling back to the suggestion. */
 export function effective(state, block, index) {
   const s = block.sets[index];
   const sug = suggestion(state, block, index);
-  return { kg: s.kg ?? sug.kg, reps: s.reps ?? sug.reps, typedKg: s.kg != null, typedReps: s.reps != null };
+  return {
+    kg: s.kg ?? sug.kg, reps: s.reps ?? sug.reps, sec: s.sec ?? sug.sec,
+    typedKg: s.kg != null, typedReps: s.reps != null, typedSec: s.sec != null,
+  };
 }
 
 /**
@@ -83,21 +95,56 @@ export function toggleSet(state, w, blockKey, setKey) {
   const set = block.sets[i];
   if (set.done) { set.done = false; return { done: false }; }
   const eff = effective(state, block, i);
-  if (!(eff.reps > 0)) return { error: 'Enter reps first' };
   set.kg = eff.kg ?? 0;
-  set.reps = eff.reps;
+  if (kindOf(exOf(state, block.exId)) === 'timed') {
+    if (!(eff.sec > 0)) return { error: 'Enter a time first' };
+    set.sec = eff.sec;
+  } else {
+    if (!(eff.reps > 0)) return { error: 'Enter reps first' };
+    set.reps = eff.reps;
+  }
   set.done = true;
   return { done: true };
 }
 
-/** Rest time (s) for an exercise: its own setting, else the default. 0 = no timer. */
+/**
+ * Rest time (s) for an exercise: its own setting, else the default for its group
+ * (heavy compound / isolation / timed hold, Settings → Rest timer). 0 = no timer.
+ */
 export function restFor(state, exId) {
-  const ex = state.exercises.find((e) => e.id === exId);
-  return ex?.rest ?? state.settings.restDefault ?? 90;
+  const ex = exOf(state, exId);
+  if (ex?.rest != null) return ex.rest;
+  const byType = state.settings.restByType;
+  const g = restGroupOf(ex);
+  return byType?.[g] ?? state.settings.restDefault ?? 90;
 }
 
+/* ------------------------------------------------------------------ */
+/* Stopwatch for timed sets                                            */
+/* ------------------------------------------------------------------ */
+
+/** Start holding a set: one stopwatch at a time (starting another stops the first, keeping its time). */
+export function startStopwatch(w, blockKey, setKey, now = Date.now()) {
+  if (w.stopwatch) stopStopwatch(w, now);
+  w.stopwatch = { blockKey, setKey, startAt: now };
+}
+
+/** Stop the stopwatch: the held time (whole seconds) goes into the set. Returns { set, sec } or null. */
+export function stopStopwatch(w, now = Date.now()) {
+  const sw = w.stopwatch;
+  if (!sw) return null;
+  w.stopwatch = null;
+  const set = w.exercises.find((b) => b.key === sw.blockKey)?.sets.find((x) => x.key === sw.setKey);
+  if (!set) return null;
+  const sec = Math.max(1, Math.round((now - sw.startAt) / 1000));
+  set.sec = sec;
+  return { set, sec };
+}
+
+export const stopwatchSeconds = (w, now = Date.now()) => (w?.stopwatch ? Math.max(0, Math.floor((now - w.stopwatch.startAt) / 1000)) : 0);
+
 /** Counts for the header. */
-export function workoutCounts(state, w) {
+export function workoutCounts(state, w, bw = null) {
   let done = 0, total = 0, volume = 0;
   for (const b of w.exercises) {
     const ex = state.exercises.find((e) => e.id === b.exId);
@@ -105,11 +152,22 @@ export function workoutCounts(state, w) {
       total++;
       if (!s.done) continue;
       done++;
+      const kind = kindOf(ex);
+      if (kind === 'timed') continue;
+      if (kind === 'bodyweight_reps') { volume += Math.max(0, (bw ?? 0) + (s.kg || 0)) * s.reps; continue; }
       const load = setLoad(ex?.perSide ? { side: s.kg } : { w: s.kg }, ex);
       volume += load > 0 ? load * s.reps : s.reps;
     }
   }
   return { done, total, volume };
+}
+
+/** Draft / editor set -> saved set for the exercise's kind. */
+export function savedSet(ex, s) {
+  const kind = kindOf(ex);
+  if (kind === 'timed') return { t: s.sec, w: s.kg ?? 0 };
+  if (kind === 'bodyweight_reps') return { w: s.kg ?? 0, r: s.reps };
+  return ex?.perSide ? { side: s.kg ?? 0, r: s.reps } : { w: s.kg ?? 0, r: s.reps };
 }
 
 /**
@@ -124,7 +182,7 @@ export function finishWorkout(state, w, now = Date.now()) {
     const sets = [];
     for (const s of b.sets) {
       if (!s.done) { unticked++; continue; }
-      sets.push(ex?.perSide ? { side: s.kg ?? 0, r: s.reps } : { w: s.kg ?? 0, r: s.reps });
+      sets.push(savedSet(ex, s));
     }
     const existing = entries.find((e) => e.exId === b.exId);
     if (existing) existing.sets.push(...sets);
@@ -184,7 +242,7 @@ export function restoreSet(w, undo) {
   if (undo.placeholderKey) {
     const i = block.sets.findIndex((s) => s.key === undo.placeholderKey);
     const p = block.sets[i];
-    if (p && p.kg == null && p.reps == null && !p.done) block.sets.splice(i, 1);
+    if (p && p.kg == null && p.reps == null && p.sec == null && !p.done) block.sets.splice(i, 1);
   }
   block.sets.splice(Math.min(undo.index, block.sets.length), 0, undo.set);
   return true;

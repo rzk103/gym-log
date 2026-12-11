@@ -8,6 +8,7 @@
  *   mode: 'number',        // 'number' | 'duration' (seconds, typed as h mm ss) | 'clock' (minutes after midnight, typed as hh mm)
  *   steps: [-2.5, 2.5],    // stepper buttons (seconds for 'duration', minutes for 'clock')
  *   decimals: true,        // allow "." ('number' mode); a number = max decimals kept
+ *   allowNegative: false,  // 'number' mode: adds a ± key (assisted bodyweight = negative kg)
  *   hint: (n) => string,   // live sub-line, e.g. "≈ 75 kg total"
  *   next: { label, run },  // optional second button (e.g. "Reps")
  *   onCommit: (n|null) => void,
@@ -51,11 +52,12 @@ function fmtValue(v) {
     return h ? `${h}:${p2(m)}:${p2(s)}` : `${m}:${p2(s)}`;
   }
   if (pad.mode === 'clock') return `${p2(Math.floor(v / 60))}:${p2(v % 60)}`;
-  return fmtNum(v, typeof pad.decimals === 'number' ? pad.decimals : 2);
+  const t = fmtNum(Math.abs(v), typeof pad.decimals === 'number' ? pad.decimals : 2);
+  return v < 0 ? `−${t}` : t;
 }
 /** What the typed digits look like while typing: "25:10", "1:02:05", "17:05". */
 function fmtTyped() {
-  if (pad.mode === 'number') return pad.text;
+  if (pad.mode === 'number') return `${pad.neg ? '−' : ''}${pad.text}`;
   if (pad.mode === 'duration') {
     const s = pad.text.padStart(6, '0');
     const h = Number(s.slice(0, 2));
@@ -67,7 +69,7 @@ function fmtTyped() {
 
 /* ---------- state ---------- */
 
-const typedValue = () => (pad.mode === 'number' ? parseFloat(pad.text) : digitsToValue(pad.text));
+const typedValue = () => (pad.mode === 'number' ? (pad.neg ? -1 : 1) * parseFloat(pad.text) : digitsToValue(pad.text));
 const current = () => {
   if (pad.text !== '') { const v = typedValue(); if (Number.isFinite(v)) return v; }
   return pad.value ?? pad.placeholder ?? 0;
@@ -94,7 +96,8 @@ function stepLabel(d) {
 }
 
 export function openNumpad(opts) {
-  pad = { text: '', fresh: true, steps: [-1, 1], decimals: false, mode: 'number', ...opts };
+  pad = { text: '', fresh: true, steps: [-1, 1], decimals: false, mode: 'number', allowNegative: false, ...opts };
+  pad.neg = pad.allowNegative && (pad.value ?? pad.placeholder ?? 0) < 0;
   const dot = pad.mode === 'number' && pad.decimals ? '.' : '';
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', dot, '0', 'back'];
   const html = `
@@ -104,6 +107,7 @@ export function openNumpad(opts) {
         <div id="np-display" class="np-display" aria-live="polite">${displayHTML()}</div>
       </div>
       <div class="np-steps">
+        ${pad.allowNegative && pad.mode === 'number' ? '<button class="np-step" data-act="np-sign" aria-label="Plus or minus">±</button>' : ''}
         ${pad.steps.map((d) => `<button class="np-step" data-act="np-step" data-d="${d}">${stepLabel(d)}</button>`).join('')}
       </div>
       <div class="np-keys">
@@ -127,6 +131,7 @@ function result() {
   const n = typedValue();
   if (!Number.isFinite(n)) return pad.value; // e.g. 25:70 as a clock time
   if (pad.mode === 'duration' && n === 0) return null;
+  if (n === 0) return 0; // never -0
   return typeof pad.decimals === 'number' ? Math.round(n * 10 ** pad.decimals) / 10 ** pad.decimals : n;
 }
 
@@ -146,12 +151,26 @@ actions['np-step'] = (el) => {
   haptic(5);
   const d = Number(el.dataset.d);
   if (pad.mode === 'number') {
-    pad.text = String(Math.max(0, Math.round((current() + d) * 100) / 100));
+    let v = Math.round((current() + d) * 100) / 100;
+    if (!pad.allowNegative) v = Math.max(0, v);
+    pad.neg = v < 0;
+    pad.text = String(Math.abs(v));
   } else {
     let v = current() + d;
     v = pad.mode === 'clock' ? ((v % 1440) + 1440) % 1440 : Math.max(0, v);
     pad.text = valueToDigits(v) || '0';
   }
+  pad.fresh = false;
+  pad.replaceNext = true;
+  refreshDisplay();
+};
+
+/** ± : flip the sign of the shown number (assisted ↔ added); digits typed next keep the sign. */
+actions['np-sign'] = () => {
+  haptic(5);
+  const v = current();
+  pad.neg = v === 0 ? !pad.neg : v > 0;
+  pad.text = String(Math.abs(v));
   pad.fresh = false;
   pad.replaceNext = true;
   refreshDisplay();

@@ -2,9 +2,9 @@
  * Small UI building blocks shared by several screens.
  */
 
-import { GROUPS } from './library.js';
+import { GROUPS, EQUIPMENT, KINDS, kindOf, holdRange } from './library.js';
 import { app, actions, inputs, commit, openSheet, closeSheet, updateSheet, exById, toast } from './core.js';
-import { exerciseHistory } from './stats.js';
+import { exerciseHistory, fmtHold } from './stats.js';
 import { icon } from './icons.js';
 import { esc, fmtDate, fmtNum, normalizeText, uid } from './util.js';
 
@@ -40,6 +40,17 @@ export function fmtLoadValue(kg, ex) {
   return ex?.perSide ? `2 × ${fmtNum(kg, 2)}` : fmtNum(kg, 2);
 }
 export const totalOf = (kg, ex) => (ex?.perSide ? 2 * kg + (ex.bar || 0) : kg);
+
+/** One-line description of an exercise: "Machine · 8–12 reps", "Bodyweight × reps · 5–12 reps", "Timed hold · 0:30–1:00 each side". */
+export function exerciseSummary(e) {
+  const kind = kindOf(e);
+  if (kind === 'timed') {
+    const [lo, hi] = holdRange(e);
+    return `Timed hold · ${fmtHold(lo)}–${fmtHold(hi)}${e.eachSide ? ' each side' : ''}`;
+  }
+  if (kind === 'bodyweight_reps') return `Bodyweight × reps · ${e.repMin}–${e.repMax} reps`;
+  return `${EQUIPMENT[e.equip] || e.equip} · ${e.repMin}–${e.repMax} reps${e.perSide ? ` · bar ${fmtNum(e.bar)} kg` : ''}`;
+}
 
 /** <option>s for an exercise select, grouped by muscle. */
 export function exerciseOptions(selected, { allowNew = false, newName = '' } = {}) {
@@ -101,7 +112,7 @@ function pickerListHTML() {
     return `<div class="section-title">${esc(g)}</div><div class="list">${exs.map((e) => `
       <button class="li" data-act="pick-ex" data-id="${e.id}">
         <div class="li-main"><div class="li-title">${esc(e.name)}</div>
-        <div class="li-sub">${exclude.includes(e.id) ? 'In this workout' : esc(lastLabel(e.id)) || `${e.repMin}–${e.repMax} reps`}</div></div>
+        <div class="li-sub">${exclude.includes(e.id) ? 'In this workout' : esc(lastLabel(e.id)) || esc(exerciseSummary(e))}</div></div>
       </button>`).join('')}</div>`;
   }).join('');
   return html || `<p class="empty">No exercise matches “${esc(q)}”.</p>`;
@@ -130,12 +141,15 @@ actions['pick-ex'] = (el) => {
 actions['pick-new'] = () => {
   const name = app.ui.picker.q.trim();
   app.ui.picker.newGroup = '';
+  app.ui.picker.newKind = 'weight_reps';
   updateSheet(`<div class="sheet-title">New exercise</div>
     <label class="label" for="new-ex-name">Name</label>
     <input class="input" id="new-ex-name" value="${esc(name)}" autocomplete="off">
     <div class="label">Muscle group</div>
     <div class="chips" id="new-ex-groups">${GROUPS.map((g) => `<button class="chip" data-act="new-ex-group" data-g="${esc(g)}">${esc(g)}</button>`).join('')}</div>
-    <p class="small muted" style="margin-top:16px">Rep range 8–12. Change it later in Settings → Exercises.</p>
+    <div class="label">Type</div>
+    <div class="chips" id="new-ex-kinds">${Object.entries(KINDS).map(([k, l]) => `<button class="chip${k === 'weight_reps' ? ' on' : ''}" data-act="new-ex-kind" data-k="${k}">${esc(l)}</button>`).join('')}</div>
+    <p class="small muted" style="margin-top:16px" id="new-ex-note">${NEW_NOTE.weight_reps}</p>
     <button class="btn btn-primary" data-act="new-ex-create" style="margin-top:8px">Add exercise</button>`);
   document.getElementById('new-ex-name').focus();
 };
@@ -143,12 +157,32 @@ actions['new-ex-group'] = (el) => {
   app.ui.picker.newGroup = el.dataset.g;
   document.querySelectorAll('#new-ex-groups .chip').forEach((c) => c.classList.toggle('on', c === el));
 };
+const NEW_NOTE = {
+  weight_reps: 'Rep range 8–12. Change it later in Settings → Exercises.',
+  bodyweight_reps: 'Reps with optional added weight (or assistance). Rep range 5–12.',
+  timed: 'Time per set, with a stopwatch. Target hold 0:30–1:00.',
+};
+actions['new-ex-kind'] = (el) => {
+  app.ui.picker.newKind = el.dataset.k;
+  document.querySelectorAll('#new-ex-kinds .chip').forEach((c) => c.classList.toggle('on', c === el));
+  document.getElementById('new-ex-note').textContent = NEW_NOTE[el.dataset.k];
+};
+
+/** A new exercise with the defaults for its kind. */
+export function newExercise(name, group, kind = 'weight_reps') {
+  if (kind === 'weight_reps') return { id: uid(), name, group, equip: 'machine', perSide: false, bar: 0, repMin: 8, repMax: 12, aliases: [] };
+  return {
+    id: uid(), name, group, kind, equip: 'bodyweight', perSide: false, bar: 0, repMin: 5, repMax: 12, aliases: [],
+    ...(kind === 'timed' ? { holdMin: 30, holdMax: 60, eachSide: false } : {}),
+  };
+}
+
 actions['new-ex-create'] = () => {
   const name = document.getElementById('new-ex-name').value.trim();
   const group = app.ui.picker.newGroup;
   if (!name) return toast('Enter a name');
   if (!group) return toast('Choose a muscle group');
-  const ex = { id: uid(), name, group, equip: 'machine', perSide: false, bar: 0, repMin: 8, repMax: 12, aliases: [] };
+  const ex = newExercise(name, group, app.ui.picker.newKind);
   app.state.exercises.push(ex);
   commit();
   const cb = app.ui.picker.onPick;

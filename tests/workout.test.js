@@ -22,15 +22,15 @@ test('adding an exercise creates as many sets as last time; suggestions follow l
   const w = newWorkout('2026-12-09', 1000);
   const lat = addExercise(st, w, 'lat-machine');
   assert.equal(lat.sets.length, 4);
-  assert.deepEqual(suggestion(st, lat, 2), { kg: 70, reps: 8 });
-  assert.deepEqual(suggestion(st, lat, 3), { kg: 65, reps: 9 });
+  assert.deepEqual(suggestion(st, lat, 2), { kg: 70, reps: 8, sec: null });
+  assert.deepEqual(suggestion(st, lat, 3), { kg: 65, reps: 9, sec: null });
   const extra = addSet(w, lat.key);
-  assert.deepEqual(suggestion(st, lat, 4), { kg: 65, reps: 9 });   // falls back to previous set
+  assert.deepEqual(suggestion(st, lat, 4), { kg: 65, reps: 9, sec: null });   // falls back to previous set
   const curl = addExercise(st, w, 'prone-leg-curl');                // never done
   assert.equal(curl.sets.length, 3);
-  assert.deepEqual(suggestion(st, curl, 0), { kg: null, reps: 8 });
+  assert.deepEqual(suggestion(st, curl, 0), { kg: null, reps: 8, sec: null });
   curl.sets[0].kg = 40; curl.sets[0].reps = 12;
-  assert.deepEqual(suggestion(st, curl, 1), { kg: 40, reps: 12 });  // copies the set above
+  assert.deepEqual(suggestion(st, curl, 1), { kg: 40, reps: 12, sec: null });  // copies the set above
   assert.ok(extra.key);
 });
 
@@ -71,7 +71,9 @@ test('repeat last session and rest time', () => {
   const w = workoutFromSession(st, st.sessions[0], '2026-12-09', 5);
   assert.deepEqual(w.exercises.map((b) => [b.exId, b.sets.length, b.sets.every((s) => s.kg == null && !s.done)]),
     [['lat-machine', 4, true], ['smith-squat', 2, true]]);
-  assert.equal(restFor(st, 'lat-machine'), 90);
+  assert.equal(restFor(st, 'lat-machine'), 120);        // heavy compound default
+  assert.equal(restFor(st, 'cable-lateral-raise'), 60); // isolation default
+  assert.equal(restFor(st, 'plank'), 60);               // timed hold default
   st.exercises.find((e) => e.id === 'smith-squat').rest = 180;
   assert.equal(restFor(st, 'smith-squat'), 180);
 });

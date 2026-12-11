@@ -9,7 +9,7 @@ import { stopRest, onTick } from './rest.js';
 import { head, openExercisePicker, saveFile, datePick } from './ui.js';
 import { blocksHTML } from './sets-ui.js';
 import { newWorkout, addExercise, workoutCounts, finishWorkout, workoutFromSession } from './workout.js';
-import { sortedSessions, weeklyCheck } from './stats.js';
+import { sortedSessions, weeklyCheck, bodyWeightOn } from './stats.js';
 import { timelineHTML } from './screen-history.js';
 import { openCardioLog } from './screen-cardio.js';
 import { latestBackupKey } from './store.js';
@@ -106,7 +106,7 @@ onTick(() => {
 });
 
 function renderActive(w) {
-  const c = workoutCounts(app.state, w);
+  const c = workoutCounts(app.state, w, bodyWeightOn(app.state, w.date));
   document.getElementById('app').innerHTML = `
     <header class="head">
       <div><div class="clock" id="clock">${elapsed(w) ?? 'Workout'}</div>
@@ -149,7 +149,7 @@ actions.discard = () => withUndo('Workout discarded', () => { app.state.draft = 
 
 actions.finish = () => {
   const w = app.state.draft;
-  const c = workoutCounts(app.state, w);
+  const c = workoutCounts(app.state, w, bodyWeightOn(app.state, w.date));
   if (!c.done) return toast('Tick at least one set first');
   const left = c.total - c.done;
   if (!left) return finishNow();

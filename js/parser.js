@@ -17,6 +17,15 @@
  *   Smith squat 30/side 8 8 7            explicit per side
  *   10 10 8 @ 70                         reps then load
  *
+ * Bodyweight × reps exercises (pull-up, dips…, see library.js kind):
+ *   Pull-ups: 8, 7, 6                    bodyweight only
+ *   Pull ups +5kg: 6 5 5                 5 kg added (belt)
+ *   Chin-ups assisted 20: 8, 8           20 kg of assistance (stored as -20)
+ * Timed exercises (plank…): a bare number is seconds
+ *   Plank: 45s, 40s, 0:35                one time per set (45s / 45 / 0:45 / 1:00 / 1 min)
+ *   Plank 1:00 x3                        3 sets of 1:00 ("3 x 45s" too)
+ *   Side plank 30s each                  per side
+ *
  * Also understood: bullet points, a date line ("Lundi 09/12", "2026-12-09"),
  * an exercise name alone on one line followed by numbers on the next line(s),
  * and heading lines without numbers (ignored).
@@ -25,6 +34,7 @@
  */
 
 import { normalizeText } from './util.js';
+import { kindOf } from './library.js';
 
 /* ------------------------------------------------------------------ */
 /* Small number helpers                                                */
@@ -384,6 +394,93 @@ function interpret(items, exercisePerSide) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Bodyweight and timed exercises                                      */
+/* ------------------------------------------------------------------ */
+
+const NUM = String.raw`\d+(?:[.,]\d+)?`;
+const num = (x) => parseFloat(String(x).replace(',', '.'));
+/** Words meaning "assisted" (machine or band): the number is assistance, stored negative. */
+const ASSIST_RE = /\b(?:assisted|assistee?|assistance|assist|band|bande|elastique|elastic)\b/;
+
+/** Does the numeric part look like times ("45s", "0:45", "1 min")? Used for exercises not in the library. */
+export function looksTimed(numeric) {
+  const t = normalizeText(numeric);
+  return /\d\s*(?:s|sec|secs|second|seconds|secondes?|")(?![a-z])/.test(t) || /(?:^|[^\d])\d:[0-5]\d(?!\d)/.test(t) || /\d\s*(?:min|mn)\b/.test(t);
+}
+
+/**
+ * Times of a timed line, in seconds. "45s, 40s, 0:35" -> [45, 40, 35]; "1:00 x3" / "3 x 1:00" -> [60, 60, 60];
+ * a bare number is seconds. Added weight: "+10kg", "10 kg", "@10".
+ * @returns { times: [s], added: kg|null }
+ */
+export function parseTimes(numeric) {
+  let t = normalizeText(numeric).replace(/\([^)]*\)/g, ' ').replace(/[×✕✖*]/g, 'x').replace(/−/g, '-');
+  let added = null;
+  const kg = t.match(new RegExp(String.raw`(?:[+@]\s*)?(${NUM})\s*(?:kgs?|kilos?)\b|[+@]\s*(${NUM})`));
+  if (kg) { added = num(kg[1] ?? kg[2]); t = t.replace(kg[0], ' '); }
+  const times = [];
+  let pendingSets = 0;
+  const push = (sec) => {
+    const n = pendingSets > 0 ? pendingSets : 1;
+    pendingSets = 0;
+    for (let i = 0; i < n; i++) times.push(sec);
+  };
+  const re = /(\d+):([0-5]\d)|(\d+(?:[.,]\d+)?)\s*(?:min|mn|')(?![a-z])|(\d+)\s*(?:s|sec|secs|second|seconds|secondes?|")(?![a-z])|x\s*(\d+)(?![\d:]|\s*(?:s|sec|min|mn)\b)|(\d+)\s*x(?![a-z])|(\d+)/g;
+  let m;
+  while ((m = re.exec(t))) {
+    if (m[1] != null) push(+m[1] * 60 + +m[2]);
+    else if (m[3] != null) push(Math.round(num(m[3]) * 60));
+    else if (m[4] != null) push(+m[4]);
+    else if (m[5] != null) { const last = times[times.length - 1]; if (last != null) for (let i = 1; i < Math.min(+m[5], 20); i++) times.push(last); }
+    else if (m[6] != null) pendingSets = Math.min(+m[6], 20);
+    else if (m[7] != null) push(+m[7]);
+  }
+  return { times: times.filter((x) => x > 0), added };
+}
+
+/**
+ * Reps and added weight of a bodyweight line.
+ *   "8, 7, 6" -> BW; "5kg: 6 5 5" with a "+" before it -> +5; "20: 8, 8" after "assisted" -> -20; "3x10" -> 10, 10, 10
+ * flags: { plus, minus, assisted } read from the end of the exercise name ("Pull ups +", "Chin-ups assisted").
+ * @returns { reps: [n], added: kg|null }
+ */
+export function parseBodyweight(numeric, flags = {}) {
+  let t = normalizeText(numeric).replace(/\([^)]*\)/g, ' ').replace(/[×✕✖*]/g, 'x').replace(/−/g, '-');
+  let assisted = !!flags.assisted || ASSIST_RE.test(t);
+  t = t.replace(ASSIST_RE, ' ');
+  let added = null;
+  const take = (re, sign = 1) => {
+    const m = t.match(re);
+    if (!m) return false;
+    added = sign * num(m[m.length - 1]);
+    t = t.replace(m[0], ' ');
+    return true;
+  };
+  const signed = t.match(new RegExp(String.raw`(?:^|\s)([+-])\s*(${NUM})`));
+  if (signed) { added = (signed[1] === '-' ? -1 : 1) * num(signed[2]); t = t.replace(signed[0], ' '); if (signed[1] === '-') assisted = false; }
+  else if (take(new RegExp(String.raw`(${NUM})\s*(?:kgs?|kilos?)\b`))) { /* "5kg" */ }
+  else if (take(new RegExp(String.raw`@\s*(${NUM})`))) { /* "@ 5" */ }
+  else {
+    // A first number before ":" / "→" (or right after "+", "-", "assisted" in the name) is the load.
+    const first = t.match(new RegExp(String.raw`^\s*(${NUM})\s*(?:>|→|->|:|=|-\s)`));
+    const firstAny = t.match(new RegExp(String.raw`^\s*(${NUM})\b`));
+    if ((flags.plus || flags.minus || assisted) && firstAny && /\d[^\d]+\d/.test(t)) { added = num(firstAny[1]); t = t.replace(firstAny[0], ' '); }
+    else if (first && /\d/.test(t.slice(first[0].length))) { added = num(first[1]); t = t.replace(first[0], ' '); }
+  }
+  if (added != null && (assisted || flags.minus) && added > 0) added = -added;
+  const reps = [];
+  const re = /(\d+)\s*x\s*(\d+)|(\d+)/g;
+  let m;
+  while ((m = re.exec(t))) {
+    if (m[3] != null) { reps.push(+m[3]); continue; }
+    let a = +m[1], b = +m[2];
+    if (a > 6 && b <= 6) [a, b] = [b, a]; // "10x3" = 3 sets of 10
+    for (let i = 0; i < Math.min(a, 20); i++) reps.push(b);
+  }
+  return { reps: reps.filter((r) => r > 0), added };
+}
+
+/* ------------------------------------------------------------------ */
 /* Main entry point                                                    */
 /* ------------------------------------------------------------------ */
 
@@ -395,15 +492,15 @@ const BULLET_RE = /^\s*(?:[-*•·▪►✓✔✅☑️]+|\d{1,2}[.)](?=\s*[a-zA
 function splitLine(line) {
   const clean = line.replace(BULLET_RE, '');
   const idx = clean.search(/\d/);
-  if (idx === -1) return { name: cleanName(clean), numeric: '' };
-  return { name: cleanName(clean.slice(0, idx)), numeric: clean.slice(idx), namePerSide: PER_SIDE_TEST.test(normalizeText(clean.slice(0, idx))) };
+  if (idx === -1) return { name: cleanName(clean), numeric: '', rawName: clean };
+  return { name: cleanName(clean.slice(0, idx)), rawName: clean.slice(0, idx), numeric: clean.slice(idx), namePerSide: PER_SIDE_TEST.test(normalizeText(clean.slice(0, idx))) };
 }
 
 /** Trim separators and per-side words from a name: "Smith squat :" -> "Smith squat". */
 function cleanName(s) {
   return s
     .replace(/\b(?:par c[oô]t[eé]|per side|each side|de chaque c[oô]t[eé])\b/gi, ' ')
-    .replace(/[\s:=→>\-–—@|,;/]+$/u, '')
+    .replace(/[\s:=→>\-–—@|,;/+]+$/u, '')
     .replace(/^[\s:=→>\-–—@|,;/]+/u, '')
     .replace(/\s+/g, ' ')
     .trim();
@@ -431,8 +528,12 @@ export function parseWorkoutText(text, exercises, opts = {}) {
   lines.forEach((line, idx) => {
     const lineNo = idx + 1;
     if (!line.trim()) return;
-    const { name, numeric, namePerSide } = splitLine(line);
-    const hasLetters = /[a-zA-ZÀ-ÿ]/.test(name);
+    const { name: fullName, numeric, namePerSide, rawName } = splitLine(line);
+    const hasLetters = /[a-zA-ZÀ-ÿ]/.test(fullName);
+    // "Chin-ups assisted 20": match the exercise without the "assisted" word, remember it for the load.
+    const assisted = ASSIST_RE.test(normalizeText(fullName));
+    const name = assisted ? cleanName(normalizeText(fullName).replace(ASSIST_RE, ' ')) || fullName : fullName;
+    const bwFlags = { assisted, plus: /\+\s*$/.test(rawName || ''), minus: /(?:^|\s)[-−]\s*$/.test(rawName || '') };
     const match = hasLetters ? matchExercise(name, exercises) : null;
 
     // 1) Date line: has a date and isn't an exercise ("Lundi 09/12", "2026-12-09")
@@ -465,6 +566,17 @@ export function parseWorkoutText(text, exercises, opts = {}) {
     pending = null;
 
     const ex = m?.exercise || null;
+    const kind = ex ? kindOf(ex) : looksTimed(numeric) ? 'timed' : 'weight_reps';
+    if (kind === 'timed') {
+      const g = parseTimes(numeric);
+      rows.push(makeRow({ raw, lineNo, nameText, m, perSide: false, load: g.added, reps: [], kind, times: g.times }));
+      return;
+    }
+    if (kind === 'bodyweight_reps') {
+      const g = parseBodyweight(numeric, hasLetters ? bwFlags : {});
+      rows.push(makeRow({ raw, lineNo, nameText, m, perSide: false, load: g.added, reps: g.reps, kind }));
+      return;
+    }
     const perSideEx = !!ex?.perSide;
     const groups = interpret(tokenize(numeric), perSideEx || namePerSide);
 
@@ -495,8 +607,8 @@ export function parseWorkoutText(text, exercises, opts = {}) {
   return { date, rows, skipped };
 }
 
-/** Build a row and compute its issues/level. */
-function makeRow({ raw, lineNo, nameText, m, perSide, load, reps, issues = [], infos = [] }) {
+/** Build a row and compute its issues/level. kind: 'weight_reps' | 'bodyweight_reps' | 'timed' (times in seconds). */
+function makeRow({ raw, lineNo, nameText, m, perSide, load, reps, issues = [], infos = [], kind = 'weight_reps', times = [] }) {
   const notes = [...issues];
   const cleanReps = reps.filter((r) => Number.isFinite(r) && r > 0);
   let level = 'ok';
@@ -504,6 +616,13 @@ function makeRow({ raw, lineNo, nameText, m, perSide, load, reps, issues = [], i
 
   if (!m) { notes.unshift(`"${nameText || '?'}" not in library → new exercise?`); bump('warn'); }
   else if (m.score < CONFIDENT_MATCH) { notes.unshift(`matched to "${m.exercise.name}" — check`); bump('warn'); }
+  if (kind !== 'weight_reps') {
+    if (kind === 'timed' && !times.length) { notes.push('no time found'); bump('error'); }
+    if (kind === 'timed' && times.some((t) => t > 600)) { notes.push('a hold over 10 min — check'); bump('warn'); }
+    if (kind === 'bodyweight_reps' && !cleanReps.length) { notes.push('no reps found'); bump('error'); }
+    if (load != null && Math.abs(load) > 100) { notes.push('added weight looks wrong'); bump('warn'); }
+    return { raw: raw.trim(), lineNo, nameText, exerciseId: m?.exercise?.id ?? null, score: m?.score ?? 0, perSide: false, kind, load, reps: cleanReps, times, issues: notes, level };
+  }
   if (!cleanReps.length) { notes.push('no reps found'); bump('error'); }
   if (cleanReps.length !== reps.length) { notes.push('some reps missing'); bump('warn'); }
   if (load == null) { notes.push('no weight (bodyweight?)'); bump('warn'); }
@@ -519,8 +638,10 @@ function makeRow({ raw, lineNo, nameText, m, perSide, load, reps, issues = [], i
     exerciseId: m?.exercise?.id ?? null,
     score: m?.score ?? 0,
     perSide,
+    kind,
     load,
     reps: cleanReps,
+    times: [],
     issues: notes,
     level,
   };

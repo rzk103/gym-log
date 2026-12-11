@@ -20,13 +20,13 @@ export const CHART_GREY = '#8E8E93';
 const NS = 'http://www.w3.org/2000/svg';
 
 /** "Nice" tick values covering [min, max]. */
-function niceTicks(min, max, count = 4, time = false) {
+function niceTicks(min, max, count = 4, time = false, integer = false) {
   if (min === max) { min -= time ? 10 : 1; max += time ? 10 : 1; }
   const raw = (max - min) / count;
   const mag = 10 ** Math.floor(Math.log10(raw));
   const step = time
     ? [5, 10, 15, 20, 30, 60, 120, 300, 600, 900, 1800, 3600].find((s) => s >= raw) || 3600
-    : [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw);
+    : [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw && (!integer || s >= 1 && Number.isInteger(s))) || Math.max(1, Math.ceil(raw));
   const lo = Math.floor(min / step) * step;
   const hi = Math.ceil(max / step) * step;
   const ticks = [];
@@ -34,7 +34,7 @@ function niceTicks(min, max, count = 4, time = false) {
   return ticks;
 }
 
-export function lineChart(container, { series, unit = 'kg', format = (v) => fmtNum(v), time = false, invert = false }) {
+export function lineChart(container, { series, unit = 'kg', format = (v) => fmtNum(v), time = false, invert = false, integer = false }) {
   container.innerHTML = '';
   const all = series.flatMap((s) => s.points);
   if (!all.length) {
@@ -49,7 +49,7 @@ export function lineChart(container, { series, unit = 'kg', format = (v) => fmtN
   const xs = all.map((p) => parseISODate(p.x).getTime());
   let x0 = Math.min(...xs), x1 = Math.max(...xs);
   if (x0 === x1) { x0 -= 86400000 * 3; x1 += 86400000 * 3; }
-  const ticks = niceTicks(Math.min(...all.map((p) => p.y)), Math.max(...all.map((p) => p.y)), 4, time);
+  const ticks = niceTicks(Math.min(...all.map((p) => p.y)), Math.max(...all.map((p) => p.y)), 4, time, integer);
   const y0 = ticks[0], y1 = ticks[ticks.length - 1];
 
   const sx = (d) => pad.l + ((parseISODate(d).getTime() - x0) / (x1 - x0)) * (W - pad.l - pad.r);

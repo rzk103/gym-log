@@ -1,6 +1,6 @@
 # Gym Log: project summary
 
-A record of everything built in this project, from the first version to the Cardio update.
+A record of everything built in this project, from the first version to exercise types and rest sounds.
 
 - **Live app:** https://rzk103.github.io/gym-log/
 - **Code:** https://github.com/rzk103/gym-log (branch `main`)
@@ -18,6 +18,8 @@ A record of everything built in this project, from the first version to the Card
 | 4 | `2c3e017` | **Fix: blank screen after an update.** The phone could mix old and new cached files. Each version now keeps its own complete copy, and a "Reload app" rescue button was added. |
 | 5 | — | **Question answered:** a friend who opens the link cannot see your data. It is stored only on your phone. |
 | 6 | `68d4dd1` | **Cardio + set deletion + clean JSON export.** Running, swimming and golf; delete sets everywhere; export file for an AI coach. Data upgraded to storage version 3. |
+| 7 | `37146d8` | This summary file. |
+| 8 | (next) | **Exercise types + rest timer sounds.** Bodyweight × reps (BW, +kg, assisted) and timed holds (stopwatch on the row), with their own parser rules, PRs, advice, volume / time under tension and charts. Six built-in end-of-rest sounds or your own file, volume, vibrate, 10 s warning, default rest per exercise type. Data upgraded to storage version 4. See the README sections *Exercise types* and *Rest timer sound*. |
 
 ---
 
@@ -140,8 +142,9 @@ How to use it: send the JSON together with your Huawei Health screenshots. The c
 
 | Kind | Result |
 |---|---|
-| Unit tests (`npm test`) | **91 pass**: notes parser, stats, upgrades, pace / laps maths, warnings, export ↔ import round trip, set deletion and Undo, editing a saved workout updates its report |
+| Unit tests (`npm test`) | **109 pass**: notes parser (incl. bodyweight and timed lines), stats, upgrades (v1 → v4, v3 → v4), pace / laps maths, warnings, export ↔ import round trip, set deletion and Undo, editing a saved workout updates its report, stopwatch, bodyweight volume / PRs / advice |
 | End-to-end at iPhone size | **59 checks pass**: logging, rest timer, paste and fix, edit, delete + Undo, log a run, export, import, offline, no console errors |
+| Sounds (browser) | each sound previewed and rendered offline (silent = no output); a 5 s test rest plays the chosen sound at 5.0 s; 10 s warning; own file saved, played after a reload, removed |
 | Screenshots at 390 × 844 | All new screens checked against the design rules; the US date format and a repeated message were fixed |
 | Upgrade test | Previous live version → new version: data kept, backup made |
 

@@ -11,15 +11,17 @@
  *   data-doc="editor" -> app.ui.editor   (saved when the user taps Save)
  */
 
-import { GROUPS, EQUIPMENT } from './library.js';
+import { GROUPS, EQUIPMENT, KINDS, kindOf, holdRange } from './library.js';
 import { app, actions, changes, inputs, commit, rerender, go, exById, toast, haptic, openSheet, closeSheet, updateSheet } from './core.js';
 import { icon } from './icons.js';
 import { openNumpad } from './numpad.js';
-import { startRest, stopRest } from './rest.js';
-import { fmtRest, fmtLoadValue, totalOf, exerciseOptions } from './ui.js';
+import { startRest, stopRest, onTick } from './rest.js';
+import { fmtRest, fmtLoadValue, totalOf, exerciseOptions, exerciseSummary } from './ui.js';
 import {
   addSet, previousSets, effective, toggleSet, restFor, loadOf, removeSet, restoreSet, removeBlock, restoreBlock, moveBlock,
+  startStopwatch, stopStopwatch, stopwatchSeconds,
 } from './workout.js';
+import { fmtHold, fmtAdded } from './stats.js';
 import { validateBlock } from './editor.js';
 import { fmtNum, esc, uid } from './util.js';
 
@@ -39,10 +41,18 @@ function blockName(b, ex) {
   return ex?.name || PLACEHOLDER_EX.name;
 }
 
+/** Kind of a block: its exercise's, or (new / unknown exercise in an editor) the block's own. */
+const blockKind = (b, ex) => (ex ? kindOf(ex) : b.kind || 'weight_reps');
+
+/** "+10" / "−20" / "BW" for added kg in a cell or the Previous column. */
+const addedShort = (w) => (w > 0 ? `+${fmtNum(w, 2)}` : w < 0 ? `−${fmtNum(-w, 2)}` : 'BW');
+
 function blockHTML(doc, b, which) {
   const live = which === 'draft';
   const ex = exById(b.exId);
   const exv = ex || { ...PLACEHOLDER_EX, perSide: !!b.perSide };
+  const kind = blockKind(b, ex);
+  const [hMin, hMax] = holdRange(exv);
   const name = blockName(b, ex);
   const v = live ? null : validateBlock(b);
   const flag = v && v.level !== 'ok';
@@ -50,13 +60,16 @@ function blockHTML(doc, b, which) {
 
   const sub = live
     ? [
-      `${exv.repMin}–${exv.repMax} reps`,
+      kind === 'timed' ? `Hold ${fmtHold(hMin)}–${fmtHold(hMax)}${exv.eachSide ? ' each side' : ''}`
+        : `${exv.repMin}–${exv.repMax} reps${kind === 'bodyweight_reps' ? ' · bodyweight' : ''}`,
       `Rest ${fmtRest(restFor(app.state, b.exId))}`,
       exv.perSide ? `2 × plates + ${fmtNum(exv.bar)} kg bar` : '',
       b.collapsed ? `${done}/${b.sets.length} sets` : '',
     ].filter(Boolean).join(' · ')
     : '';
-  const kgHead = exv.perSide ? 'kg/side' : 'kg';
+  const kgHead = kind !== 'weight_reps' ? '+kg' : exv.perSide ? 'kg/side' : 'kg';
+  const amountHead = kind === 'timed' ? (exv.eachSide ? 'Time/side' : 'Time') : 'Reps';
+  const gridCls = `${live ? 'live' : 'edit'}${live && kind === 'timed' ? ' timed' : ''}`;
   const prev = live ? previousSets(app.state, b.exId) : [];
 
   const headBtn = live
@@ -75,29 +88,44 @@ function blockHTML(doc, b, which) {
     </div>
     ${flag ? `<div class="fix">${v.level === 'error' ? 'Fix: ' : 'Check: '}${esc(v.issues.join(' · '))}</div>` : ''}
     ${b.collapsed ? '' : `<div class="sets">
-      <div class="set-grid ${live ? 'live' : 'edit'} sets-head"><span>Set</span>${live ? '<span>Previous</span>' : ''}<span>${kgHead}</span><span>Reps</span>
+      <div class="set-grid ${gridCls} sets-head"><span>Set</span>${live ? '<span>Previous</span>' : ''}<span>${kgHead}</span><span>${amountHead}</span>
+        ${live && kind === 'timed' ? `<span class="c" aria-label="Stopwatch">${icon('timer', 16)}</span>` : ''}
         ${live ? `<span class="c">${icon('check', 16)}</span>` : ''}<span></span></div>
-      ${b.sets.map((s, i) => setRowHTML(b, s, i, exv, prev[i], live)).join('')}
+      ${b.sets.map((s, i) => setRowHTML(b, s, i, exv, prev[i], live, kind, doc)).join('')}
       <button class="btn-text add-set" data-act="add-set" data-b="${b.key}">${icon('plus', 18)}Add set</button>
     </div>`}
   </section>`;
 }
 
-function setRowHTML(b, s, i, ex, prev, live) {
-  const eff = live ? effective(app.state, b, i) : { kg: s.kg, reps: s.reps, typedKg: true, typedReps: true };
-  const kgShown = fmtLoadValue(eff.kg, ex);
-  const total = ex.perSide && eff.kg != null ? `≈ ${fmtNum(totalOf(eff.kg, ex))} kg` : '';
-  const prevTxt = prev ? `${loadOf(prev) ? fmtNum(loadOf(prev), 2) : 'BW'} × ${prev.r}` : '–';
-  const missingReps = !live && s.reps == null && s.kg != null;
+function setRowHTML(b, s, i, ex, prev, live, kind, doc) {
+  const eff = live ? effective(app.state, b, i)
+    : { kg: s.kg, reps: s.reps, sec: s.sec, typedKg: true, typedReps: true, typedSec: true };
+  const weighted = kind === 'weight_reps';
+  const kgShown = weighted ? fmtLoadValue(eff.kg, ex) : addedShort(eff.kg ?? 0);
+  const kgSub = weighted ? (ex.perSide && eff.kg != null ? `≈ ${fmtNum(totalOf(eff.kg, ex))} kg` : '') : eff.kg < 0 ? 'assisted' : '';
+  const prevTxt = !prev ? '–'
+    : kind === 'timed' ? fmtHold(prev.t)
+      : kind === 'bodyweight_reps' ? `${addedShort(prev.w || 0)} × ${prev.r}`
+        : `${loadOf(prev) ? fmtNum(loadOf(prev), 2) : 'BW'} × ${prev.r}`;
+  const noKg = weighted ? s.kg != null : s.kg != null && s.kg !== 0;
+  const missing = !live && noKg && (kind === 'timed' ? s.sec == null : s.reps == null);
+  const running = live && doc?.stopwatch?.setKey === s.key;
+  const kgLabel = weighted ? 'Weight' : 'Added weight';
+  const amountCell = kind === 'timed'
+    ? `<button class="cell${missing ? ' missing' : ''}${running ? ' running' : ''}" data-act="edit-time" data-b="${b.key}" data-s="${s.key}" aria-label="Time, set ${i + 1}">
+        <span class="v${eff.typedSec || s.done || running ? '' : ' sug'}"${running ? ' data-sw-live' : ''}>${running ? fmtHold(stopwatchSeconds(doc)) : eff.sec ? fmtHold(eff.sec) : '–'}</span></button>`
+    : `<button class="cell${missing ? ' missing' : ''}" data-act="edit-reps" data-b="${b.key}" data-s="${s.key}" aria-label="Reps, set ${i + 1}">
+        <span class="v${eff.typedReps || s.done ? '' : ' sug'}">${eff.reps ?? '–'}</span></button>`;
   return `<div class="swipe" data-swipe="set-del" data-b="${b.key}" data-s="${s.key}">
     <div class="swipe-bg">Delete</div>
-    <div class="swipe-fg set-grid ${live ? 'live' : 'edit'} set-row${live && s.done ? ' done' : ''}">
+    <div class="swipe-fg set-grid ${live ? 'live' : 'edit'}${live && kind === 'timed' ? ' timed' : ''} set-row${live && s.done ? ' done' : ''}">
       <span class="set-num">${i + 1}</span>
       ${live ? `<button class="set-prev" data-act="copy-prev" data-b="${b.key}" data-s="${s.key}" ${prev ? '' : 'disabled'} aria-label="Copy previous: ${esc(prevTxt)}">${esc(prevTxt)}</button>` : ''}
-      <button class="cell" data-act="edit-kg" data-b="${b.key}" data-s="${s.key}" aria-label="Weight, set ${i + 1}">
-        <span class="v${eff.typedKg || s.done ? '' : ' sug'}${ex.perSide ? ' side' : ''}">${esc(kgShown)}</span>${total ? `<span class="t">${total}</span>` : ''}</button>
-      <button class="cell${missingReps ? ' missing' : ''}" data-act="edit-reps" data-b="${b.key}" data-s="${s.key}" aria-label="Reps, set ${i + 1}">
-        <span class="v${eff.typedReps || s.done ? '' : ' sug'}">${eff.reps ?? '–'}</span></button>
+      <button class="cell" data-act="edit-kg" data-b="${b.key}" data-s="${s.key}" aria-label="${kgLabel}, set ${i + 1}">
+        <span class="v${eff.typedKg || s.done ? '' : ' sug'}${ex.perSide && weighted ? ' side' : ''}">${esc(kgShown)}</span>${kgSub ? `<span class="t">${kgSub}</span>` : ''}</button>
+      ${amountCell}
+      ${live && kind === 'timed' ? `<button class="sw${running ? ' on' : ''}" data-act="sw" data-b="${b.key}" data-s="${s.key}" ${s.done && !running ? 'disabled' : ''}
+        aria-pressed="${running}" aria-label="${running ? 'Stop' : 'Start'} stopwatch, set ${i + 1}">${icon(running ? 'stop' : 'play', 20)}</button>` : ''}
       ${live ? `<button class="tick" data-act="tick" data-b="${b.key}" data-s="${s.key}" aria-pressed="${s.done}" aria-label="Complete set ${i + 1}">${icon('check', 22)}</button>` : ''}
       <button class="set-del" data-act="set-del" data-b="${b.key}" data-s="${s.key}" aria-label="Delete set ${i + 1}">${icon('trash', 18)}</button>
     </div></div>`;
@@ -115,8 +143,8 @@ function find(el) {
   const doc = docFor(which);
   const b = doc?.exercises.find((x) => x.key === el.dataset.b);
   const i = b ? b.sets.findIndex((x) => x.key === el.dataset.s) : -1;
-  const ex = b ? exById(b.exId) || { ...PLACEHOLDER_EX, perSide: !!b.perSide, name: blockName(b, null) } : null;
-  return { which, live: which === 'draft', doc, b, i, s: b?.sets[i], ex };
+  const ex = b ? exById(b.exId) || { ...PLACEHOLDER_EX, perSide: !!b.perSide, kind: b.kind, name: blockName(b, null) } : null;
+  return { which, live: which === 'draft', doc, b, i, s: b?.sets[i], ex, kind: b ? blockKind(b, exById(b.exId)) : 'weight_reps' };
 }
 
 /** Persist the live workout (the editors are saved with their Save button). */
@@ -139,7 +167,7 @@ actions['add-set'] = (el) => {
   else {
     // Editors: the new set starts at the previous set's weight, reps still to fill in.
     const last = b.sets[b.sets.length - 1];
-    b.sets.push({ key: uid(), kg: last?.kg ?? null, reps: null, done: true });
+    b.sets.push({ key: uid(), kg: last?.kg ?? null, reps: null, sec: null, done: true });
   }
   save(which);
   haptic(5);
@@ -151,7 +179,8 @@ actions['copy-prev'] = (el) => {
   const prev = previousSets(app.state, b.exId)[i];
   if (!prev) return;
   s.kg = loadOf(prev);
-  s.reps = prev.r;
+  s.reps = prev.r ?? null;
+  s.sec = prev.t ?? null;
   save(which);
   haptic(5);
   rerender();
@@ -159,6 +188,7 @@ actions['copy-prev'] = (el) => {
 
 actions.tick = (el) => {
   const { doc, b, s, ex, which } = find(el);
+  if (doc.stopwatch?.setKey === s.key) stopStopwatch(doc); // ✓ while holding: stop and complete
   const res = toggleSet(app.state, doc, b.key, s.key);
   if (res.error) return toast(res.error);
   save(which);
@@ -176,8 +206,9 @@ function kgStep(ex) {
 }
 
 function openKgPad(el) {
-  const { b, s, i, ex, which, live } = find(el);
+  const { b, s, i, ex, which, live, kind } = find(el);
   const placeholder = live ? effective(app.state, b, i).kg ?? 0 : b.sets[i - 1]?.kg ?? 0;
+  if (kind !== 'weight_reps') return openAddedPad(el, placeholder);
   openNumpad({
     title: `Set ${i + 1} · ${ex.name}`,
     label: ex.perSide ? `kg per side (bar ${fmtNum(ex.bar)} kg)` : ex.equip === 'dumbbell' ? 'kg per dumbbell' : 'kg',
@@ -207,13 +238,80 @@ function openRepsPad(el) {
   });
 }
 
+/** Bodyweight / timed: added kg (bodyweight: ± for assisted). */
+function openAddedPad(el, placeholder) {
+  const { b, s, i, ex, which, kind } = find(el);
+  const bw = kind === 'bodyweight_reps';
+  openNumpad({
+    title: `Set ${i + 1} · ${ex.name}`,
+    label: bw ? 'Added kg (belt) · ± for assisted' : 'Added kg (vest, plate)',
+    value: s.kg, placeholder,
+    steps: [-2.5, 2.5],
+    decimals: true,
+    allowNegative: bw,
+    hint: (n) => (n ? fmtAdded(n) : 'Bodyweight only'),
+    onCommit: (v) => { if (v !== s.kg) { s.kg = v; if (b.parseIssues) b.parseIssues = []; save(which); rerender(); } },
+    next: kind === 'timed' ? { label: 'Time', run: () => openTimePad(el) } : { label: 'Reps', run: () => openRepsPad(el) },
+  });
+}
+
+/** Timed sets: time held, typed as m:ss from the right (4 5 -> 0:45, 1 0 0 -> 1:00). */
+function openTimePad(el) {
+  const { b, s, i, ex, which, live } = find(el);
+  const [lo, hi] = holdRange(ex);
+  const placeholder = live ? effective(app.state, b, i).sec ?? lo : b.sets[i - 1]?.sec ?? lo;
+  const nextSet = b.sets[i + 1];
+  openNumpad({
+    title: `Set ${i + 1} · ${ex.name}`,
+    label: `time${ex.eachSide ? ' per side' : ''}, m:ss (target ${fmtHold(lo)}–${fmtHold(hi)})`,
+    mode: 'duration',
+    value: s.sec, placeholder,
+    steps: [-10, -5, 5, 10],
+    onCommit: (v) => { if (v !== s.sec) { s.sec = v; if (b.parseIssues) b.parseIssues = []; save(which); rerender(); } },
+    next: live
+      ? (s.done ? null : { label: 'Complete set', run: () => { closeSheet(); actions.tick(document.querySelector(`.tick[data-s="${s.key}"]`)); } })
+      : (nextSet ? { label: 'Next set', run: () => openKgPad(document.querySelector(`.cell[data-act="edit-kg"][data-s="${nextSet.key}"]`)) } : null),
+  });
+}
+
 actions['edit-kg'] = openKgPad;
 actions['edit-reps'] = openRepsPad;
+actions['edit-time'] = (el) => {
+  const { doc, s } = find(el);
+  if (doc?.stopwatch?.setKey === s.key) return actions.sw(el); // tapping the running time stops it
+  openTimePad(el);
+};
+
+/** Start / stop the stopwatch of a timed set. Stopping fills the time; ✓ completes the set. */
+actions.sw = (el) => {
+  const { doc, b, s, which } = find(el);
+  if (!s || which !== 'draft') return;
+  if (doc.stopwatch?.setKey === s.key) {
+    const res = stopStopwatch(doc);
+    haptic([10, 40, 10]);
+    save(which);
+    rerender();
+    if (res) toast(`Held ${fmtHold(res.sec)}. Tap ✓ to complete the set`);
+    return;
+  }
+  if (doc.rest) stopRest();
+  startStopwatch(doc, b.key, s.key);
+  haptic(10);
+  save(which);
+  rerender();
+};
+
+// Live time on the running stopwatch (the start time is saved, so it survives a reload).
+onTick(() => {
+  const el = document.querySelector('[data-sw-live]');
+  if (el && app.state.draft?.stopwatch) el.textContent = fmtHold(stopwatchSeconds(app.state.draft));
+});
 
 /** Delete a set (button or swipe), with an Undo that puts it back exactly. */
 actions['set-del'] = (el) => {
   const { doc, b, s, which } = find(el);
   if (!s) return;
+  if (doc.stopwatch?.setKey === s.key) doc.stopwatch = null;
   const undo = removeSet(doc, b.key, s.key);
   save(which);
   haptic(10);
@@ -255,13 +353,13 @@ actions['ex-menu'] = (el) => {
   const d = `data-doc="${which}" data-b="${b.key}"`;
   openSheet(`<div class="sheet-title">${esc(ex.name)}</div>
     ${real ? `<div class="label">Rest timer length</div>
-    <div class="chips">${[0, 60, 90, 120, 150, 180, 240].map((sec) => `<button class="chip${sec === rest ? ' on' : ''}" data-act="ex-rest" ${d} data-sec="${sec}">${fmtRest(sec)}</button>`).join('')}</div>` : ''}
+    <div class="chips">${[0, 30, 45, 60, 90, 120, 150, 180, 240].map((sec) => `<button class="chip${sec === rest ? ' on' : ''}" data-act="ex-rest" ${d} data-sec="${sec}">${fmtRest(sec)}</button>`).join('')}</div>` : ''}
     <div class="list" style="margin-top:16px">
       <button class="li${idx === 0 ? ' disabled' : ''}" data-act="ex-move" ${d} data-d="-1"><div class="li-main"><div class="li-title">Move up</div></div></button>
       <button class="li${idx === doc.exercises.length - 1 ? ' disabled' : ''}" data-act="ex-move" ${d} data-d="1"><div class="li-main"><div class="li-title">Move down</div></div></button>
       ${live ? '' : `<button class="li" data-act="ex-fix" ${d}><div class="li-main"><div class="li-title">Change exercise</div></div></button>`}
       ${real ? `<a class="li" href="#exercise/${real.id}" data-act="sheet-nav"><div class="li-main"><div class="li-title">Exercise settings</div>
-        <div class="li-sub">${esc(EQUIPMENT[real.equip] || real.equip)} · ${real.repMin}–${real.repMax} reps${real.perSide ? ` · bar ${fmtNum(real.bar)} kg` : ''}</div></div></a>` : ''}
+        <div class="li-sub">${esc(exerciseSummary(real))}</div></div></a>` : ''}
       <button class="li" data-act="ex-remove" ${d}><div class="li-main"><div class="li-title down">Remove exercise</div></div></button>
     </div>`, { label: `${ex.name} options` });
 };
@@ -296,7 +394,10 @@ function fixSheetHTML(b) {
       <input class="input" id="fx-name" data-input="fx-name" ${d} value="${esc(b.newName)}" autocomplete="off">
       <div class="label">Muscle group</div>
       <div class="chips">${GROUPS.map((g) => `<button class="chip${g === b.newGroup ? ' on' : ''}" data-act="fx-group" ${d} data-g="${esc(g)}">${esc(g)}</button>`).join('')}</div>
-      <label class="check-row"><input type="checkbox" data-change="fx-side" ${d}${b.perSide ? ' checked' : ''}> Weight is per side (plates)</label>` : ''}
+      <div class="label">Type</div>
+      <div class="chips">${Object.entries(KINDS).map(([k, l]) => `<button class="chip${k === (b.kind || 'weight_reps') ? ' on' : ''}" data-act="fx-kind" ${d} data-k="${k}">${esc(l)}</button>`).join('')}</div>
+      ${(b.kind || 'weight_reps') === 'weight_reps' ? `<label class="check-row"><input type="checkbox" data-change="fx-side" ${d}${b.perSide ? ' checked' : ''}> Weight is per side (plates)</label>` : ''}
+      ${b.kind === 'timed' ? `<label class="check-row"><input type="checkbox" data-change="fx-each" ${d}${b.eachSide ? ' checked' : ''}> Time is per side (each side)</label>` : ''}` : ''}
     <button class="btn btn-primary" style="margin-top:24px" data-act="sheet-close">Done</button>`;
 }
 
@@ -311,7 +412,7 @@ changes['fx-ex'] = (el) => {
   const b = editorBlock(el);
   b.exId = el.value;
   const ex = exById(b.exId);
-  if (ex) b.perSide = !!ex.perSide;
+  if (ex) { b.perSide = !!ex.perSide; b.kind = kindOf(ex); }
   updateSheet(fixSheetHTML(b));
 };
 inputs['fx-name'] = (el) => { editorBlock(el).newName = el.value; };
@@ -320,3 +421,10 @@ actions['fx-group'] = (el) => {
   el.parentElement.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c === el));
 };
 changes['fx-side'] = (el) => { editorBlock(el).perSide = el.checked; };
+changes['fx-each'] = (el) => { editorBlock(el).eachSide = el.checked; };
+actions['fx-kind'] = (el) => {
+  const b = editorBlock(el);
+  b.kind = el.dataset.k;
+  if (b.kind !== 'weight_reps') b.perSide = false;
+  updateSheet(fixSheetHTML(b));
+};

@@ -3,10 +3,10 @@
  * version for the "Copy report" button (designed to paste into an AI coach chat).
  */
 
-import { GROUPS } from './library.js';
+import { GROUPS, kindOf, holdRange } from './library.js';
 import {
   entryStats, fmtEntrySets, bestSet, historyBefore, findPRs, progressionAdvice,
-  compareVolume, setsPerGroup, weeklyCheck, bodyweightAnalysis,
+  compareVolume, setsPerGroup, weeklyCheck, bodyweightAnalysis, bodyWeightOn, fmtHold,
 } from './stats.js';
 import { fmtDate, fmtNum } from './util.js';
 
@@ -16,6 +16,7 @@ import { fmtDate, fmtNum } from './util.js';
  */
 export function buildReport(state, session) {
   const exById = Object.fromEntries(state.exercises.map((e) => [e.id, e]));
+  const bw = bodyWeightOn(state, session.date); // for bodyweight volume
 
   // Merge entries per exercise, keep first-seen order
   const merged = [];
@@ -32,8 +33,9 @@ export function buildReport(state, session) {
       ex,
       entry,
       setsText: fmtEntrySets(entry, ex),
-      stats: entryStats(entry, ex),
-      cmp: compareVolume(entry, ex, prior),
+      kind: kindOf(ex),
+      stats: entryStats(entry, ex, bw),
+      cmp: compareVolume(entry, ex, prior, state, session.date),
       prs: findPRs(entry, ex, prior),
       advice: progressionAdvice(entry, ex, prior, state.settings),
       best: bestSet(entry, ex),
@@ -51,6 +53,8 @@ export function buildReport(state, session) {
     prCount: exercises.reduce((a, x) => a + x.prs.list.length, 0),
     durationMin: session.startedAt && session.finishedAt ? Math.max(1, Math.round((session.finishedAt - session.startedAt) / 60000)) : null,
     totalVolume: exercises.reduce((a, x) => a + x.stats.volume, 0),
+    totalTut: exercises.reduce((a, x) => a + x.stats.tut, 0),
+    bodyWeight: bw,
     weekly: weeklyCheck(state, session.date),
     bw: bodyweightAnalysis(state.bodyweights, session.date),
   };
@@ -76,12 +80,18 @@ export function reportText(report, state) {
     L.push(`Body weight: 7-day avg ${fmtNum(bw.avg7)} kg` + (bw.change != null ? ` (${signed(bw.change)} kg vs previous week)` : ''));
   }
   L.push(`Total: ${exercises.length} exercises, ${report.totalSets} sets, volume ${Math.round(report.totalVolume)} kg` +
+    (report.totalTut ? `, time under tension ${fmtHold(report.totalTut)}` : '') +
     (report.durationMin ? `, ${report.durationMin} min` : ''));
   L.push('');
   L.push('EXERCISES');
   exercises.forEach((x, i) => {
-    L.push(`${i + 1}. ${x.ex.name} [${x.ex.repMin}–${x.ex.repMax}] — ${x.setsText}`);
-    let vol = `   Volume ${Math.round(x.stats.volume)} kg`;
+    const target = x.kind === 'timed'
+      ? `hold ${fmtHold(holdRange(x.ex)[0])}–${fmtHold(holdRange(x.ex)[1])}${x.ex.eachSide ? ' each side' : ''}`
+      : `${x.ex.repMin}–${x.ex.repMax}${x.kind === 'bodyweight_reps' ? ' reps, bodyweight' : ''}`;
+    L.push(`${i + 1}. ${x.ex.name} [${target}] — ${x.setsText}`);
+    let vol = x.kind === 'timed'
+      ? `   Time under tension ${fmtHold(x.stats.tut)}`
+      : `   Volume ${Math.round(x.stats.volume)} kg${x.kind === 'bodyweight_reps' ? ` (body weight ${fmtNum(report.bodyWeight)} kg + added)` : ''}`;
     if (x.cmp) vol += ` ${ARROW[x.cmp.trend]} ${x.cmp.trend === 'same' ? 'same' : `${signed(x.cmp.pct, 0)}%`} vs ${fmtDate(x.cmp.prevDate)} (${x.cmp.prevSets})`;
     else vol += ' (first time logged)';
     L.push(vol);

@@ -123,7 +123,7 @@ button.li:active, a.li:active { background: var(--surface); }
 .field-row input:focus, .field-row select:focus { outline: none; color: var(--text); }
 .field-row select { direction: rtl; }
 .field-row select option { direction: ltr; background: var(--surface); }
-.field-row input[type=checkbox] { width: 24px; height: 24px; accent-color: var(--accent); }
+.field-row input[type=checkbox] { -webkit-appearance: auto; appearance: auto; width: 24px; height: 24px; padding: 0; margin: 10px; accent-color: var(--accent); flex: none; }
 
 .input {
   width: 100%; min-height: 48px; padding: 10px 12px; border-radius: 10px; border: 0;
@@ -285,6 +285,8 @@ button.fr:active { background: var(--surface-2); }
 .set-grid { display: grid; gap: 6px; align-items: center; }
 .set-grid.live { grid-template-columns: 24px minmax(0, 1fr) 84px 60px 44px 44px; }
 .set-grid.edit { grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr) 44px; }
+/* Timed holds (live): Set | Previous | +kg | Time | stopwatch | ✓ | delete */
+.set-grid.live.timed { grid-template-columns: 24px minmax(0, 1fr) 56px 64px 44px 44px 44px; gap: 4px; }
 .sets-head { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-3); padding: var(--s1) 0; }
 .sets-head.live > :nth-child(n+3), .sets-head.edit > :nth-child(n+2) { text-align: center; }
 .sets-head .c { display: flex; justify-content: center; }
@@ -309,6 +311,14 @@ button.fr:active { background: var(--surface-2); }
 /* Visible delete on every set row (swipe also works, but isn't discoverable) */
 .set-del { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 10px; color: var(--text-3); justify-self: center; }
 .set-del:active { color: var(--down); background: rgba(255, 69, 58, .14); }
+/* Stopwatch on timed sets: outline play button; orange stop button while holding */
+.sw { width: 44px; height: 44px; border-radius: 50%; border: 2px solid #3A3A3F; display: flex; align-items: center; justify-content: center; color: var(--text-2); justify-self: center; }
+.sw svg { width: 18px; height: 18px; }
+.sw.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.sw:disabled { opacity: .35; }
+.cell.running { box-shadow: inset 0 0 0 2px var(--accent); }
+.cell.running .v { color: var(--accent); }
+.set-row.done .sw { opacity: .45; }
 .add-set { width: 100%; justify-content: center; }
 
 /* ---------- paste ---------- */
@@ -385,3 +395,15 @@ button.fr:active { background: var(--surface-2); }
 .chart-tip .sw { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
 
 .empty { color: var(--text-2); padding: var(--s4) 0; }
+
+/* Settings → Rest timer: sound list (pick a row, ▶ to preview) */
+.snd-list { border-top: 1px solid var(--line); }
+.snd-row { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; border-bottom: 1px solid var(--line); min-height: 52px; }
+.snd-pick { display: flex; align-items: center; gap: var(--s3); text-align: left; min-height: 52px; padding: var(--s1) 0; }
+.snd-pick .li-title, .snd-pick .li-sub { display: block; }
+.snd-dot { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #3A3A3F; display: flex; align-items: center; justify-content: center; color: transparent; flex: none; }
+.snd-row.on .snd-dot { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.snd-play { color: var(--text); }
+.field-row input.range { -webkit-appearance: auto; appearance: auto; flex: 0 0 52%; width: auto; padding: 0; accent-color: var(--accent); height: 44px; }
+.field-row label svg { display: inline-block; vertical-align: -4px; color: var(--text-2); margin-right: 6px; }
+.kind-note { margin: 4px 0 8px; }

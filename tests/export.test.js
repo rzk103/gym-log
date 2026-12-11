@@ -30,15 +30,20 @@ function v3State() {
   return st;
 }
 
-test('v2 data (as stored by the deployed app) upgrades to v3 with nothing lost', () => {
+test('v2 data (as stored by an older app) upgrades with nothing lost', () => {
   const storage = memoryStorage(V2_FIXTURE);
   const before = JSON.parse(V2_FIXTURE[STORAGE_KEY]);
   assert.equal(before.version, 2);
   const st = loadState(storage);
   assert.equal(st.version, SCHEMA_VERSION);
-  for (const k of ['sessions', 'exercises', 'bodyweights', 'profile', 'draft']) assert.deepEqual(st[k], before[k], k);
+  for (const k of ['sessions', 'bodyweights', 'profile', 'draft']) assert.deepEqual(st[k], before[k], k);
+  // Existing exercises untouched; the bodyweight / timed defaults added after them.
+  assert.deepEqual(st.exercises.slice(0, before.exercises.length), before.exercises);
+  assert.deepEqual(st.exercises.slice(before.exercises.length).map((e) => e.id),
+    ['pull-up', 'chin-up', 'dips', 'push-up', 'hanging-knee-raise', 'plank', 'side-plank', 'dead-hang', 'hollow-hold']);
   assert.deepEqual(st.cardio, []);
   assert.equal(st.settings.restDefault, 120, 'existing settings kept');
+  assert.deepEqual(st.settings.restByType, { compound: 120, isolation: 120, timed: 60 }, 'a changed default rest is kept for lifts');
   assert.equal(st.settings.poolLengthM, 25, 'new setting added');
   // Untouched copy of the v2 data; the older v1 copy is left alone.
   assert.equal(storage.getItem(backupKey(3)), V2_FIXTURE[STORAGE_KEY]);
@@ -50,10 +55,10 @@ test('v2 data (as stored by the deployed app) upgrades to v3 with nothing lost',
   assert.equal(storage.getItem(backupKey(3)), V2_FIXTURE[STORAGE_KEY], 'backup never overwritten');
 });
 
-test('v1 data still upgrades straight to v3', () => {
+test('v1 data still upgrades straight to the current version', () => {
   const storage = memoryStorage(V1_FIXTURE);
   const st = loadState(storage);
-  assert.equal(st.version, 3);
+  assert.equal(st.version, SCHEMA_VERSION);
   assert.equal(st.sessions.length, 3);
   assert.equal(storage.getItem(backupKey(2)), V1_FIXTURE[STORAGE_KEY]);
   assert.equal(storage.getItem(backupKey(3)), null);

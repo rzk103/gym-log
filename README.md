@@ -10,8 +10,10 @@ Four tabs: **Train · History · Progress · Body**. Settings and the exercise l
 - **Train**: tap *Start workout*, add exercises from the picker, then log each set in a *Set · Previous · kg · Reps · ✓* table.
   - The kg and reps start at last session's numbers. Tap *Previous* to copy that set in.
   - Tap a kg or reps cell to open the number pad, which has ±2.5 and ±1 steppers. *Next* moves from kg to reps, then completes the set.
-  - Tick a set and a rest timer appears above the tab bar: 90 s by default, adjustable per exercise from its ⋯ menu. Tap the timer for +15 s, or *Skip*. It vibrates (Android) and beeps when time is up.
+  - Tick a set and a rest timer appears above the tab bar: 2 min for heavy compounds, 1 min for isolation and timed holds by default (Settings → Rest timer), or the exercise's own rest from its ⋯ menu. Tap the timer for +15 s, or *Skip*. When time is up it plays the sound you chose and vibrates (Android).
   - Per-side lifts are entered per side and show the total, e.g. "2 × 30 (≈ 70 kg)".
+  - **Bodyweight exercises** (pull-ups, dips…) have *+kg* and *Reps*. Leave +kg empty for bodyweight only ("BW × 8"); type the belt weight ("BW +10 × 6"); for an assisted machine or band use the **±** key on the number pad ("Assisted 20 × 8").
+  - **Timed holds** (plank, dead hang…) have *+kg* and *Time*. Tap ▶ on the row to start a stopwatch and ■ to stop it: the time is filled in, then tick ✓. You can also tap the time and type it (m:ss). "Each side" exercises (side plank) log the time per side.
   - Delete a set with its trash button or by swiping it left; no confirm dialog. An *Undo* toast stays for 5 s and puts the set back in the same place with the same values. Sets renumber. Deleting the last set leaves one empty row. Ticked sets can be deleted too.
   - Each exercise's **⋯** menu has: rest timer length, *Move up* / *Move down*, *Exercise settings* and *Remove exercise* (with Undo).
   - *Finish* saves the ticked sets and opens the report.
@@ -26,7 +28,37 @@ Four tabs: **Train · History · Progress · Body**. Settings and the exercise l
 - **History**: gym sessions and cardio in one timeline, grouped by week, newest first, each with a type icon. Filter *All · Gym · Run · Swim · Golf*. Tap one for its report, with *Edit* and *Delete* at the bottom. Swipe left to delete. Editing a saved workout (same table as above) updates its report, PRs and charts.
 - **Progress**: *Strength* shows, per exercise, the heaviest set and estimated 1RM (Epley) over time. *Cardio* shows this week's summary, then for runs: pace, distance, avg heart rate and km per week; for swims: pace /100 m, distance and SWOLF.
 - **Body**: morning weigh-in, 7-day average vs last week, the ±150 kcal rule and a warning when the scale repeats the same reading.
-- **Settings**: exercise library (rep ranges, bar weight, equipment, rest time, other names), default rest, weight steps, profile, and **Data**: *Export* (`gym-log-YYYY-MM-DD.json`), *Import*, *Copy from before the update*.
+- **Settings**: exercise library (type, rep range or target hold, bar weight, equipment, rest time, other names), **Rest timer**, weight steps, profile, and **Data**: *Export* (`gym-log-YYYY-MM-DD.json`), *Import*, *Copy from before the update*.
+
+## Exercise types
+
+Every exercise has a type (Settings → Exercises → tap one → *Type*). Existing exercises are *Weight × reps*, so nothing changes for them.
+
+| Type | Set row | Shown as | Pre-loaded |
+|---|---|---|---|
+| Weight × reps | kg + reps | `70 × 10` | the original library |
+| Bodyweight × reps | +kg (optional, negative = assisted) + reps | `BW × 8`, `BW +10 × 6`, `Assisted 20 × 8` | Pull-up, Chin-up, Dips, Push-up, Hanging knee raise |
+| Timed hold | +kg (optional) + time (m:ss), stopwatch | `0:45`, `+10 kg · 0:45` | Plank, Side plank (each side), Dead hang, Hollow hold |
+
+New exercises (from the picker's *New exercise* or Settings) get a type too.
+
+- **Progression**:
+  - Bodyweight: target 5–12 reps. Every set at 12 → *Add 2.5 kg*, or *Reduce assistance by 5 kg* if assisted. Under the range two sessions in a row → 2.5 kg less, or 5 kg more assistance.
+  - Timed: target 0:30–1:00 (editable). Every hold at the top → *Add 10 s*, or add weight / a harder variation. Under the range two sessions in a row → *Easier variation*.
+- **PRs**: bodyweight → most reps, most added weight, least assistance. Timed → longest hold (and most added weight).
+- **Volume**: bodyweight sets count (your latest body weight on that day + added kg) × reps. Timed sets show **time under tension** instead of volume, and are not counted as hard sets per muscle group.
+- **Progress charts**: bodyweight → best reps per session, plus added weight when you used any. Timed → best hold.
+
+## Rest timer sound
+
+*Settings → Rest timer*:
+- default rest per type: heavy compounds, isolation, timed holds. An exercise's own rest (⋯ menu) comes first. Whether a lift counts as compound is set on the exercise (*Default rest*);
+- the end-of-rest sound: Soft chime, Double beep, Bell, Wood block, Rising tone, Silent, each with ▶ to preview. They're generated in the browser (Web Audio), no audio files;
+- **My own sound**: pick an audio file (MP3, M4A, WAV, under 3 MB). It's stored on the phone (IndexedDB), not in the export;
+- volume, *Vibrate* (Android only, iPhone browsers can't vibrate) and *Warning beep at 10 s left*;
+- **Test with a 5 s rest** runs the timer and plays your sound at the end.
+
+iPhone notes: sound is unlocked on your first tap in the app. On iOS 17+ the app asks to play even with the silent switch on; older iOS follows the silent switch. A web app can't play a sound while the phone is locked or Safari is in the background; the timer is still right when you come back.
 
 ## Cardio
 
@@ -79,7 +111,11 @@ An *Easy* run with avg HR above 150 shows: "This was harder than easy; slow down
   "fieldGuide": { ... },
   "gymSessions": [ { "id", "date": "2026-12-08", "startLocal": "2026-12-08T17:05:00", "endLocal", "createdLocal",
                      "entries": [ { "exId": "lat-machine", "exercise": "Lat machine",
+                                    "kind": "weight_reps",          // weight_reps | bodyweight_reps | timed
+                                    "eachSide": null,               // timed only: true = time per side
                                     "sets": [ { "w": 72.5, "r": 10 } ] } ] } ],   // per-side lifts: "side": 30
+                     // bodyweight_reps sets: { "reps": 8, "addedKg": null }   (+10 belt, -20 assisted)
+                     // timed sets:           { "durationSec": 45, "addedKg": null }
   "bodyWeight": [ { "date": "2026-12-09", "kg": 71.2 } ],
   "cardio": [ {
     "id", "type": "run",                  // run | swim | golf
@@ -120,6 +156,14 @@ The parser is forgiving: French and English, typos, `,` or `.` for decimals, and
 | `Smith squat 30 par côté : 8 8 7` / `30/side` | explicit per side |
 | `Lundi 07/12` on its own line | session date (day/month) |
 | `Lat machine` on one line, `70 → 10 10 8` on the next | both lines are joined |
+| `Pull-ups: 8, 7, 6` | bodyweight, 8, 7, 6 |
+| `Pull ups +5kg: 6 5 5` | bodyweight +5 kg |
+| `Chin-ups assisted 20: 8, 8` | assisted 20 kg (stored as −20) |
+| `Plank: 45s, 40s, 0:35` | holds of 0:45, 0:40, 0:35 |
+| `Plank 1:00 x3` | three holds of 1:00 |
+| `Side plank 30s each` | 0:30 per side |
+
+Times can be written `45s`, `45`, `0:45` or `1:00`; for a timed exercise a bare number is seconds. An unknown exercise written with times (`Wall sit 1:30`) is created as a timed hold.
 
 How a few edge cases are handled:
 - For Smith squat and hex bar, a plain number (`Smith squat 30 → 8 8 7`) is read as kg **per side**.
@@ -214,7 +258,9 @@ When testing locally (no deploy), bump `VERSION` in `sw.js` after changing files
 - **Two workouts on the same day** count as one training day in the weekly check.
 - **Week**: Monday to Sunday. "So far" is shown while the week is still in progress.
 - **Cardio**: duration is the only required field. Empty notes export as `null`. Pace and speed are rounded to the second and to 0.01 km/h. "Hard run" means Tempo, Intervals or RPE ≥ 8. "Leg-heavy" means any exercise with *squat* or *hex* in its name.
-- **Export vs storage version**: the export file is `schemaVersion: 2`. The data stored on the phone has its own version (now 3), so the two can change separately.
+- **Export vs storage version**: the export file is `schemaVersion: 2` (the exercise types only added fields). The data stored on the phone has its own version (now 4), so the two can change separately.
+- **Upgrade to exercise types (storage v4)**: the 9 bodyweight/timed exercises are added to your library, except when you already have one with the same name (e.g. your own "Pull ups"). Such an exercise becomes *Bodyweight × reps* only if none of its sets had a weight; otherwise it stays as it was. If you had changed the old single *Default rest*, it's kept for compounds and isolation.
+- **Stopwatch**: the time on the row updates every second; the start time is saved, so it survives a reload. Stopping it doesn't tick the set, so you can fix the time first.
 - **Double progression**:
   - *Add weight* when every set at the working (heaviest) weight hits the top of the range.
   - *Drop 10 %* when most working sets are under the bottom of the range two sessions in a row.
@@ -249,7 +295,8 @@ js/cardio.js           cardio maths: pace, speed, laps, checks, comparisons, wee
 js/workout.js          workout in progress: suggestions, ticking sets, finishing
 js/editor.js           paste preview / edit: exercises with sets → saved entries
 js/numpad.js           bottom-sheet number pad (numbers, durations, clock times)
-js/rest.js             rest timer
+js/rest.js             rest timer (+ 10 s warning, test rest)
+js/sound.js            rest sounds (Web Audio synths), iPhone audio unlock, your own sound (IndexedDB)
 js/swipe.js            swipe-to-delete
 js/ui.js, icons.js     headers, exercise picker, file saving, line icons
 js/parser.js           notes parser + fuzzy exercise matching
@@ -257,7 +304,7 @@ js/stats.js            loads, volume, PRs, progression, weekly check, body weigh
 js/report.js           session report + copyable text
 js/chart.js            small SVG line chart with tap tooltip
 js/store.js            localStorage, data upgrades, backup export/import
-js/library.js          default exercise library
+js/library.js          default exercise library, exercise types, rest groups
 js/util.js             dates, formatting helpers
 icons/                 app icons
 tests/                 node:test unit tests (+ fixtures of real stored data)

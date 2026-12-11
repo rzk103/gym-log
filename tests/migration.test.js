@@ -34,7 +34,7 @@ test('v1 -> v2: same key, every session/exercise/weigh-in/profile/setting kept a
   const st = loadState(storage);
   assert.equal(st.version, SCHEMA_VERSION);
   assert.deepEqual(st.sessions, V1.sessions);
-  assert.deepEqual(st.exercises, V1.exercises);
+  assert.deepEqual(st.exercises.slice(0, V1.exercises.length), V1.exercises); // only added to (v4 defaults)
   assert.deepEqual(st.bodyweights, V1.bodyweights);
   assert.deepEqual(st.profile, V1.profile);
   for (const [k, v] of Object.entries(V1.settings)) assert.equal(st.settings[k], v);
