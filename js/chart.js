@@ -13,9 +13,12 @@
 
 import { parseISODate, fmtDate, fmtNum, esc } from './util.js';
 
-// One accent + one neutral (no rainbow). The grey series is also dashed, so colour is never the only cue.
-export const CHART_ACCENT = '#FF6A1A';
-export const CHART_GREY = '#8E8E93';
+// Charts never use the accent: the main series is an ink line, the secondary one mute dots.
+export const CHART_INK = '#F4F4F6';
+export const CHART_MUTE = '#9C9C9D';
+// Older names, kept so nothing breaks.
+export const CHART_ACCENT = CHART_INK;
+export const CHART_GREY = CHART_MUTE;
 
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -34,7 +37,9 @@ function niceTicks(min, max, count = 4, time = false, integer = false) {
   return ticks;
 }
 
-export function lineChart(container, { series, unit = 'kg', format = (v) => fmtNum(v), time = false, invert = false, integer = false }) {
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+export function lineChart(container, { series, unit = 'kg', format = (v) => fmtNum(v), time = false, invert = false, integer = false, height = 180 }) {
   container.innerHTML = '';
   const all = series.flatMap((s) => s.points);
   if (!all.length) {
@@ -42,17 +47,18 @@ export function lineChart(container, { series, unit = 'kg', format = (v) => fmtN
     return;
   }
 
-  const W = Math.max(container.clientWidth || 340, 280);
-  const H = 220;
-  const pad = { l: 40, r: 56, t: 12, b: 26 }; // right padding leaves room for end labels
+  const W = Math.max(container.clientWidth - 24 || 330, 260);
+  const H = height;
+  const pad = { l: 4, r: 44, t: 10, b: 26 }; // the scale sits on the right
 
   const xs = all.map((p) => parseISODate(p.x).getTime());
   let x0 = Math.min(...xs), x1 = Math.max(...xs);
   if (x0 === x1) { x0 -= 86400000 * 3; x1 += 86400000 * 3; }
-  const ticks = niceTicks(Math.min(...all.map((p) => p.y)), Math.max(...all.map((p) => p.y)), 4, time, integer);
+  const ticks = niceTicks(Math.min(...all.map((p) => p.y)), Math.max(...all.map((p) => p.y)), 2, time, integer);
   const y0 = ticks[0], y1 = ticks[ticks.length - 1];
 
-  const sx = (d) => pad.l + ((parseISODate(d).getTime() - x0) / (x1 - x0)) * (W - pad.l - pad.r);
+  const sxT = (t) => pad.l + ((t - x0) / (x1 - x0)) * (W - pad.l - pad.r - 8);
+  const sx = (d) => sxT(parseISODate(d).getTime());
   const frac = (v) => (v - y0) / (y1 - y0);
   const sy = (v) => pad.t + (invert ? frac(v) : 1 - frac(v)) * (H - pad.t - pad.b);
 
@@ -63,7 +69,59 @@ export function lineChart(container, { series, unit = 'kg', format = (v) => fmtN
     return n;
   };
 
-  // Legend (HTML, above the plot) — only when there are 2+ series
+  const wrap = document.createElement('div');
+  wrap.className = 'chart-wrap';
+  container.appendChild(wrap);
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': series.map((s) => s.name).join(' and ') + ' over time' }, wrap);
+
+  // Hairline grid, labels on the right
+  for (const t of ticks) {
+    el('line', { x1: pad.l, x2: W - pad.r, y1: sy(t), y2: sy(t), class: 'grid' }, svg);
+    el('text', { x: W - pad.r + 8, y: sy(t) + 4, class: 'axis', 'text-anchor': 'start' }, svg).textContent = format(t);
+  }
+  // x labels: month starts when the range is long, otherwise first / middle / last date
+  const dates = [...new Set(all.map((p) => p.x))].sort();
+  const spanDays = (x1 - x0) / 86400000;
+  if (spanDays > 50) {
+    const d = new Date(x0); d.setDate(1); d.setMonth(d.getMonth() + 1);
+    const every = spanDays > 240 ? 2 : 1;
+    let lastX = -99;
+    for (let i = 0; d.getTime() <= x1; d.setMonth(d.getMonth() + 1), i++) {
+      const x = sxT(d.getTime());
+      if (i % every || x - lastX < 30 || x > W - pad.r - 10) continue;
+      el('text', { x, y: H - 6, class: 'axis', 'text-anchor': 'middle' }, svg).textContent = MONTHS[d.getMonth()];
+      lastX = x;
+    }
+  } else {
+    const xl = dates.length > 2 ? [dates[0], dates[Math.floor(dates.length / 2)], dates[dates.length - 1]] : [dates[0], dates[dates.length - 1]];
+    let keep = [...new Set(xl)];
+    if (keep.length === 3 && (sx(keep[1]) - sx(keep[0]) < 60 || sx(keep[2]) - sx(keep[1]) < 60)) keep = [keep[0], keep[2]];
+    if (keep.length === 2 && sx(keep[1]) - sx(keep[0]) < 70) keep = [keep[1]];
+    keep.forEach((d, i, arr) => {
+      const anchor = arr.length === 1 ? 'end' : i === 0 ? 'start' : i === arr.length - 1 ? 'end' : 'middle';
+      el('text', { x: sx(d), y: H - 6, class: 'axis', 'text-anchor': anchor }, svg).textContent = fmtDate(d).replace(/^\w+ /, '');
+    });
+  }
+
+  // Series: lines first, then dots; the last point of a line gets a bigger dot with a surface ring
+  series.forEach((s) => {
+    const pts = [...s.points].sort((a, b) => (a.x < b.x ? -1 : 1));
+    const isLine = s.line !== false;
+    if (isLine && pts.length > 1) {
+      el('polyline', {
+        points: pts.map((p) => `${sx(p.x)},${sy(p.y)}`).join(' '),
+        fill: 'none', stroke: s.color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round',
+        ...(s.dash ? { 'stroke-dasharray': '5 4' } : {}),
+      }, svg);
+    }
+    if (!isLine || (s.dots === true)) {
+      for (const p of pts) el('circle', { cx: sx(p.x), cy: sy(p.y), r: s.dotRadius || 2.3, fill: s.color }, svg);
+    }
+    const last = pts[pts.length - 1];
+    if (isLine && last) el('circle', { cx: sx(last.x), cy: sy(last.y), r: 4.5, fill: s.color, stroke: 'var(--surface)', 'stroke-width': 2 }, svg);
+  });
+
+  // Legend underneath, only with 2+ series
   if (series.length > 1) {
     const legend = document.createElement('div');
     legend.className = 'chart-legend';
@@ -73,53 +131,6 @@ export function lineChart(container, { series, unit = 'kg', format = (v) => fmtN
       return `<span><span class="sw ${kind}" style="${style}"></span>${esc(s.name)}</span>`;
     }).join('');
     container.appendChild(legend);
-  }
-
-  const wrap = document.createElement('div');
-  wrap.className = 'chart-wrap';
-  container.appendChild(wrap);
-  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: 'img', 'aria-label': series.map((s) => s.name).join(' and ') + ' over time' }, wrap);
-
-  // Recessive grid + y labels
-  for (const t of ticks) {
-    el('line', { x1: pad.l, x2: W - pad.r, y1: sy(t), y2: sy(t), class: 'grid' }, svg);
-    el('text', { x: pad.l - 6, y: sy(t) + 4, class: 'axis', 'text-anchor': 'end' }, svg).textContent = format(t);
-  }
-  // x labels: first and last date (and middle if wide enough)
-  const dates = [...new Set(all.map((p) => p.x))].sort();
-  const xl = dates.length > 2 && W > 360 ? [dates[0], dates[Math.floor(dates.length / 2)], dates[dates.length - 1]] : [dates[0], dates[dates.length - 1]];
-  [...new Set(xl)].forEach((d, i, arr) => {
-    const anchor = arr.length === 1 ? 'middle' : i === 0 ? 'start' : i === arr.length - 1 ? 'end' : 'middle';
-    el('text', { x: sx(d), y: H - 6, class: 'axis', 'text-anchor': anchor }, svg).textContent = fmtDate(d).replace(/^\w+ /, '');
-  });
-
-  // Series
-  const endLabels = [];
-  series.forEach((s) => {
-    const pts = [...s.points].sort((a, b) => (a.x < b.x ? -1 : 1));
-    if (s.line !== false && pts.length > 1) {
-      el('polyline', {
-        points: pts.map((p) => `${sx(p.x)},${sy(p.y)}`).join(' '),
-        fill: 'none', stroke: s.color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round',
-        ...(s.dash ? { 'stroke-dasharray': '5 4' } : {}),
-      }, svg);
-    }
-    if (s.dots !== false) {
-      for (const p of pts) {
-        el('circle', { cx: sx(p.x), cy: sy(p.y), r: s.dotRadius || 4, fill: s.color, stroke: 'var(--bg)', 'stroke-width': 2 }, svg);
-      }
-    }
-    const last = pts[pts.length - 1];
-    if (last) endLabels.push({ y: sy(last.y), x: sx(last.x), text: format(last.y), color: s.color });
-  });
-
-  // Direct value labels at line ends, nudged apart if they collide
-  endLabels.sort((a, b) => a.y - b.y);
-  for (let i = 1; i < endLabels.length; i++) {
-    if (endLabels[i].y - endLabels[i - 1].y < 14) endLabels[i].y = endLabels[i - 1].y + 14;
-  }
-  for (const l of endLabels) {
-    el('text', { x: l.x + 8, y: l.y + 4, class: 'end-label' }, svg).textContent = l.text;
   }
 
   // Crosshair + tooltip (pointer events work for both touch and mouse)

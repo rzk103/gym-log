@@ -66,6 +66,12 @@ export function fmtNum(x, maxDecimals = 1) {
   return String(Math.round(x * f) / f);
 }
 
+/** Whole number with thousands separators: 5960 -> "5,960". */
+export function fmtInt(x) {
+  if (x == null || Number.isNaN(x)) return '–';
+  return Math.round(x).toLocaleString('en-GB');
+}
+
 /** Escape text for safe insertion into HTML. */
 export function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({

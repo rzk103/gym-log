@@ -31,14 +31,14 @@ export function renderSettings(arg) {
     ${restTimerHTML()}
 
     <div class="section-title">Training</div>
-    <div style="border-top:1px solid var(--line)">
+    <div class="list">
       <div class="field-row"><label for="st-ws">Weight step (kg)</label><input id="st-ws" inputmode="decimal" data-change="setting" data-k="settings.weightStep" value="${fmtNum(s.weightStep, 2)}"></div>
       <div class="field-row"><label for="st-ds">Dumbbell jump (kg)</label><input id="st-ds" inputmode="decimal" data-change="setting" data-k="settings.dumbbellStep" value="${fmtNum(s.dumbbellStep, 2)}"></div>
       <div class="field-row"><label for="st-ss">Plates per side step (kg)</label><input id="st-ss" inputmode="decimal" data-change="setting" data-k="settings.sideStep" value="${fmtNum(s.sideStep, 2)}"></div>
     </div>
 
     <div class="section-title">Profile<span class="count">Shown in copied reports</span></div>
-    <div style="border-top:1px solid var(--line)">
+    <div class="list">
       <div class="field-row"><label for="pf-age">Age</label><input id="pf-age" inputmode="numeric" data-change="setting" data-k="profile.age" value="${esc(p.age)}"></div>
       <div class="field-row"><label for="pf-sex">Sex</label><input id="pf-sex" data-change="setting" data-k="profile.sex" value="${esc(p.sex)}"></div>
       <div class="field-row"><label for="pf-w">Body weight (kg)</label><input id="pf-w" inputmode="decimal" data-change="setting" data-k="profile.weightKg" value="${esc(p.weightKg)}"></div>
@@ -83,20 +83,20 @@ function restTimerHTML() {
         : `<button class="icon-btn snd-play" data-act="snd-play" data-id="${id}" aria-label="Play ${esc(title)}">${icon('play', 18)}</button>`}
     </div>`;
   return `<div class="section-title">Rest timer</div>
-    <div style="border-top:1px solid var(--line)">
+    <div class="list">
       ${Object.entries(REST_GROUPS).map(([g, label]) => `<div class="field-row"><label for="st-rest-${g}">${esc(label)}</label>
         <select id="st-rest-${g}" data-change="rest-type" data-g="${g}">${REST_CHOICES.filter(Boolean).map((r) => `<option value="${r}"${r === by[g] ? ' selected' : ''}>${fmtRest(r)}</option>`).join('')}</select></div>`).join('')}
     </div>
-    <p class="small muted" style="margin:8px 0 0">Default rest for each type of exercise. An exercise's own rest time (its ⋯ menu) comes first.</p>
-    <div class="label" style="margin-top:24px">Sound when rest is over</div>
+    <p class="foot-note">Default rest for each type of exercise. An exercise's own rest time (its ⋯ menu) comes first.</p>
+    <div class="section-title">Sound when rest is over</div>
     <div class="snd-list" role="radiogroup" aria-label="Rest sound">
       ${Object.entries(SOUNDS).map(([id, title]) => row(id, title)).join('')}
       ${row('custom', 'My own sound', so.customName || 'Choose a sound file from your phone')}
     </div>
-    ${so.customName ? `<div class="btn-row" style="margin-top:8px"><button class="btn" data-act="snd-file">Change file</button>
-      <button class="btn" data-act="snd-remove">Remove</button></div>` : ''}
+    ${so.customName ? `<div class="btn-row" style="margin-top:8px"><button class="btn btn-secondary" data-act="snd-file">Change file</button>
+      <button class="btn btn-secondary" data-act="snd-remove">Remove</button></div>` : ''}
     <input type="file" id="snd-file" accept="audio/*" hidden data-change="snd-file">
-    <div style="border-top:1px solid var(--line);margin-top:16px">
+    <div class="list" style="margin-top:12px">
       <div class="field-row"><label for="snd-vol">${icon('volume', 20)} Volume</label>
         <input type="range" id="snd-vol" class="range" min="0" max="100" step="5" value="${Math.round((so.volume ?? 0.8) * 100)}" data-change="snd-volume" aria-label="Volume"></div>
       <div class="field-row"><label for="snd-vib">Vibrate<span class="small muted" style="display:block">Android only: iPhone browsers can't vibrate</span></label>
@@ -104,7 +104,7 @@ function restTimerHTML() {
       <div class="field-row"><label for="snd-warn">Warning beep at 10 s left</label>
         <input type="checkbox" id="snd-warn" data-change="snd-flag" data-k="warn10"${so.warn10 ? ' checked' : ''}></div>
     </div>
-    <button class="btn" style="margin-top:16px" data-act="snd-test">${icon('timer', 20)}Test with a 5 s rest</button>`;
+    <button class="btn btn-secondary" style="margin-top:16px" data-act="snd-test">${icon('timer', 20)}Test with a 5 s rest</button>`;
 }
 
 changes['rest-type'] = (el) => {
@@ -180,7 +180,7 @@ changes['import-file'] = async (el) => {
   app.ui.pendingImport = next;
   openSheet(`<div class="sheet-title">Replace all data?</div>
     <p class="muted">The file has ${next.sessions.length} workouts, ${next.cardio.length} cardio activities, ${next.bodyweights.length} weigh-ins and ${next.exercises.length} exercises. It replaces everything on this phone.</p>
-    <div class="btn-row" style="margin-top:16px"><button class="btn" data-act="sheet-close">Cancel</button>
+    <div class="btn-row" style="margin-top:16px"><button class="btn btn-secondary" data-act="sheet-close">Cancel</button>
     <button class="btn btn-primary" data-act="import-confirm">Replace</button></div>`, { label: 'Import backup' });
 };
 actions['import-confirm'] = () => {
@@ -191,8 +191,8 @@ actions['import-confirm'] = () => {
 
 actions.erase = () => openSheet(`<div class="sheet-title">Erase all data?</div>
   <p class="muted">Deletes every workout, cardio activity, weigh-in and custom exercise on this phone. Export a backup first.</p>
-  <div class="btn-row" style="margin-top:16px"><button class="btn" data-act="sheet-close">Cancel</button>
-  <button class="btn" style="color:var(--down)" data-act="erase-confirm">Erase</button></div>`, { label: 'Erase all data' });
+  <div class="btn-row" style="margin-top:16px"><button class="btn btn-secondary" data-act="sheet-close">Cancel</button>
+  <button class="btn btn-secondary" style="color:var(--danger)" data-act="erase-confirm">Erase</button></div>`, { label: 'Erase all data' });
 actions['erase-confirm'] = () => {
   closeSheet();
   withUndo('All data erased', () => { app.state = defaultState(); });
@@ -233,36 +233,38 @@ export function renderExerciseForm(id) {
   const used = isNew ? 0 : app.state.sessions.filter((s) => s.entries.some((e) => e.exId === id)).length;
 
   $app.innerHTML = `${head({ title: isNew ? 'New exercise' : ex.name, back: { href: '#settings/exercises', label: 'Exercises' } })}
-    <form id="ex-form" autocomplete="off"${isNew ? "" : ` data-id="${esc(ex.id)}"`} style="border-top:1px solid var(--line)">
+    <form id="ex-form" autocomplete="off"${isNew ? "" : ` data-id="${esc(ex.id)}"`}>
+      <div class="list" style="margin-top:24px">
       <div class="field-row"><label for="f-name">Name</label><input id="f-name" name="name" value="${esc(ex.name)}" style="width:60%" placeholder="Required"></div>
       <div class="field-row"><label for="f-group">Muscle group</label><select id="f-group" name="group">${groupOptions(ex.group)}</select></div>
       <div class="field-row"><label for="f-kind">Type</label><select id="f-kind" name="kind" data-change="ex-kind">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}"${k === kind ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></div>
-      <p class="small muted kind-note" id="kind-note">${esc(KIND_NOTE[kind])}</p>
-      <div data-kinds="weight_reps">
+      </div>
+      <p class="foot-note kind-note" id="kind-note">${esc(KIND_NOTE[kind])}</p>
+      <div class="list" data-kinds="weight_reps">
         <div class="field-row"><label for="f-equip">Equipment</label><select id="f-equip" name="equip" data-change="ex-equip">${Object.entries(EQUIPMENT).filter(([k]) => k !== 'bodyweight').map(([k, v]) => `<option value="${k}"${k === ex.equip ? ' selected' : ''}>${esc(v.replace(/ \(plates per side\)/, ''))}</option>`).join('')}</select></div>
         <div class="field-row"><label for="f-ps">Log plates per side (2 × 30)</label><input type="checkbox" id="f-ps" name="perSide"${ex.perSide ? ' checked' : ''} data-change="ex-perside"></div>
         <div class="field-row" id="bar-row"${ex.perSide ? '' : ' hidden'}><label for="f-bar">Bar weight (kg)</label><input id="f-bar" name="bar" inputmode="decimal" value="${fmtNum(ex.bar, 2)}"></div>
       </div>
-      <div data-kinds="weight_reps bodyweight_reps">
+      <div class="list" data-kinds="weight_reps bodyweight_reps">
         <div class="field-row"><label for="f-min">Rep range: min</label><input id="f-min" name="repMin" inputmode="numeric" value="${ex.repMin}"></div>
         <div class="field-row"><label for="f-max">Rep range: max</label><input id="f-max" name="repMax" inputmode="numeric" value="${ex.repMax}"></div>
         <div class="field-row"><label for="f-cmp">Default rest</label><select id="f-cmp" name="compound">
           ${['compound', 'isolation'].map((g) => `<option value="${g}"${restGroupOf({ ...ex, kind: 'weight_reps' }) === g ? ' selected' : ''}>${REST_GROUPS[g]} (${fmtRest(byType[g])})</option>`).join('')}</select></div>
       </div>
-      <div data-kinds="timed">
+      <div class="list" data-kinds="timed">
         <div class="field-row"><label for="f-hmin">Target hold: min (s)</label><input id="f-hmin" name="holdMin" inputmode="numeric" value="${hMin}"></div>
         <div class="field-row"><label for="f-hmax">Target hold: max (s)</label><input id="f-hmax" name="holdMax" inputmode="numeric" value="${hMax}"></div>
         <div class="field-row"><label for="f-each">Each side (time is per side)</label><input type="checkbox" id="f-each" name="eachSide"${ex.eachSide ? ' checked' : ''}></div>
       </div>
-      <div class="field-row"><label for="f-rest">Rest timer</label><select id="f-rest" name="rest">
+      <div class="list"><div class="field-row"><label for="f-rest">Rest timer</label><select id="f-rest" name="rest">
         <option value=""${ex.rest == null ? ' selected' : ''}>Default (${fmtRest(restFor(app.state, ex.id))})</option>
-        ${REST_CHOICES.map((r) => `<option value="${r}"${r === ex.rest ? ' selected' : ''}>${fmtRest(r)}</option>`).join('')}</select></div>
-      <label class="label" for="f-alias">Other names for “Paste from notes” (comma separated)</label>
+        ${REST_CHOICES.map((r) => `<option value="${r}"${r === ex.rest ? ' selected' : ''}>${fmtRest(r)}</option>`).join('')}</select></div></div>
+      <label class="section-title" for="f-alias">Other names for “Paste from notes” (comma separated)</label>
       <input class="input" id="f-alias" name="aliases" value="${esc((ex.aliases || []).join(', '))}" placeholder="e.g. tirage vertical, lat pull">
       <button class="btn btn-primary" type="submit" style="margin-top:24px">Save</button>
     </form>
-    ${isNew ? '' : `<div class="list" style="margin-top:24px"><button class="li" data-act="ex-delete" data-id="${id}">
-      <span class="li-icon down">${icon('trash', 20)}</span><div class="li-main"><div class="li-title down">Delete exercise</div>
+    ${isNew ? '' : `<div class="list" style="margin-top:24px"><button class="li danger" data-act="ex-delete" data-id="${id}">
+      <span class="li-icon">${icon('trash', 20)}</span><div class="li-main"><div class="li-title">Delete exercise</div>
       ${used ? `<div class="li-sub">Also removes its sets from ${used} workout${used > 1 ? 's' : ''}</div>` : ''}</div></button></div>`}`;
 
   showKindFields(document.getElementById('ex-form'));

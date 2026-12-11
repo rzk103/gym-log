@@ -1,0 +1,206 @@
+/* Gym Log components. Requires tokens.css. Plain CSS, no build step.
+   Class names map 1:1 to the components in DESIGN.md. */
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; background: var(--canvas); color: var(--ink); font: var(--text-body); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* ── Type ───────────────────────────────────────────── */
+.t-large-title { font: var(--large-title); letter-spacing: -0.01em; }
+.t-title { font: var(--title); }
+.t-headline { font: var(--headline); }
+.t-body { font: var(--text-body); color: var(--body); }
+.t-subhead { font: var(--subhead); color: var(--mute); }
+.t-footnote { font: var(--footnote); color: var(--mute); }
+.t-caption { font: var(--caption); letter-spacing: .06em; text-transform: uppercase; color: var(--mute); }
+.t-numeric-xl { font: var(--numeric-xl); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.t-numeric-lg { font: var(--numeric-lg); font-variant-numeric: tabular-nums; }
+.t-numeric-md { font: var(--numeric-md); font-variant-numeric: tabular-nums; }
+
+/* ── Screen ─────────────────────────────────────────── */
+.screen { padding: var(--space-0-5) var(--space-2) var(--space-6); }
+.screen-head { min-height: var(--tap-min); display: flex; align-items: center; justify-content: space-between; }
+.section-label { font: var(--caption); letter-spacing: .06em; text-transform: uppercase; color: var(--mute);
+  margin: var(--space-3) 0 0; padding: 0 var(--space-2) var(--space-1); }
+
+/* ── Button ─────────────────────────────────────────── */
+.btn { display: flex; align-items: center; justify-content: center; gap: var(--space-1);
+  width: 100%; height: var(--button-height); border-radius: var(--radius-md); font: var(--headline); }
+.btn-primary { background: var(--accent); color: var(--on-accent); }   /* ONE per screen */
+.btn-primary:active { background: var(--accent-pressed); }
+.btn-secondary { background: var(--surface-raised); color: var(--ink); }
+.btn-secondary:active { background: var(--surface-high); }
+.btn-text { width: auto; height: auto; min-height: var(--tap-min); padding: 0 var(--space-0-5);
+  font: 600 15px/1.3 var(--font); color: var(--ink); }
+.btn-text:active { color: var(--body); }
+.btn-icon { width: var(--tap-min); height: var(--tap-min); display: grid; place-items: center;
+  border-radius: var(--radius-md); color: var(--mute); }
+.btn-icon:active { background: var(--surface-high); }
+.btn:disabled, .btn-text:disabled, .list-row:disabled { color: var(--ash); cursor: default; } /* no opacity tricks */
+
+/* Sticky primary action, full width, above the tab bar */
+.action-bar { flex: none; padding: var(--space-1) var(--space-2); background: var(--canvas); }
+
+/* ── ListRow (grouped list) ─────────────────────────── */
+.list { background: var(--surface); border-radius: var(--radius-lg); overflow: hidden; }
+.list-row { width: 100%; display: flex; align-items: center; gap: var(--space-1-5);
+  min-height: var(--row-height); padding: var(--space-1) var(--space-2); text-align: left; }
+.list-row + .list-row { border-top: 1px solid var(--hairline); }
+button.list-row:active { background: var(--surface-high); }
+.list-row .icon { font-size: 24px; color: var(--mute); flex: none; }
+.list-row .text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.list-row .title { font: var(--headline); }
+.list-row .sub { font: var(--subhead); color: var(--mute); }
+.list-row .chev { color: var(--ash); font-size: 18px; }
+.list-row.danger { color: var(--danger); }
+.list-row.danger:active { background: var(--worse-soft); }
+
+/* ── SetTable ───────────────────────────────────────── */
+.ex-head { display: flex; align-items: center; gap: var(--space-1); padding-left: var(--space-0-5); }
+.ex-block + .ex-block { margin-top: var(--space-3); }
+.set-table { background: var(--surface); border-radius: var(--radius-lg); padding: 0 var(--space-1); margin-top: var(--space-1); }
+.set-row { display: grid; grid-template-columns: 26px minmax(0, 1fr) 62px 50px 44px 44px; gap: var(--space-0-5);
+  align-items: center; min-height: var(--row-height); font-variant-numeric: tabular-nums; }
+.set-row + .set-row { border-top: 1px solid var(--hairline); }
+.set-row.header { min-height: 32px; font: var(--caption); letter-spacing: .06em; text-transform: uppercase; color: var(--mute); }
+.set-row .set-no { text-align: center; font: var(--numeric-md); color: var(--body); }
+.set-row .prev { font: var(--subhead); color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.set-cell { height: 40px; border-radius: var(--radius-sm); background: var(--surface-raised);
+  font: var(--numeric-md); color: var(--ink); font-variant-numeric: tabular-nums; }
+.set-cell:active { background: var(--surface-high); }
+.set-cell.empty { color: var(--ash); }
+.set-cell.is-editing { outline: 2px solid var(--focus); outline-offset: 2px; }
+.check { width: var(--tap-min); height: var(--tap-min); display: grid; place-items: center; }
+.check > span { width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--radius-sm);
+  background: var(--surface-high); color: var(--ash); }
+.check[aria-pressed="true"] > span { background: var(--accent); color: var(--on-accent); }
+.trash { width: var(--tap-min); height: var(--tap-min); display: grid; place-items: center;
+  border-radius: var(--radius-sm); color: var(--ash); }
+.trash:active { color: var(--danger); background: var(--worse-soft); }
+.swipe-action { background: var(--danger); color: var(--on-accent); } /* swipe-to-delete reveal */
+
+/* ── NumberPad (bottom sheet, no backdrop) ─────────── */
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--surface-raised);
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0; border-top: 1px solid var(--hairline);
+  padding: var(--space-1) var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom));
+  animation: sheet-in var(--motion); }
+.sheet-handle { width: 36px; height: 5px; border-radius: var(--radius-full); background: var(--hairline-strong); margin: 0 auto var(--space-0-5); }
+.sheet-backdrop { position: fixed; inset: 0; z-index: 29; background: rgba(0, 0, 0, .6); animation: fade-in var(--motion); }
+.numpad-head { display: flex; justify-content: space-between; align-items: center; }
+.numpad-steppers, .numpad-keys { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-1); }
+.numpad-steppers { align-items: center; margin: var(--space-0-5) 0 var(--space-1-5); }
+.numpad-display { text-align: center; font: var(--numeric-lg); font-variant-numeric: tabular-nums; }
+.numpad-display .unit { font: var(--subhead); color: var(--mute); margin-left: var(--space-0-5); }
+.numpad-key { height: var(--numpad-key); border-radius: var(--radius-md); background: var(--surface-high);
+  font: 500 28px/1 var(--font); color: var(--ink); display: grid; place-items: center; }
+.numpad-key.step { font: var(--numeric-md); }
+.numpad-key:active { background: var(--hairline); }
+.numpad-key:disabled { color: var(--ash); }
+.numpad .btn-primary { margin-top: var(--space-1-5); }
+
+/* ── RestTimer (slim pill above the tab bar) ───────── */
+.rest-timer { flex: none; padding: 0 var(--space-2) var(--space-1); background: var(--canvas); }
+.rest-pill { position: relative; display: flex; align-items: center; height: var(--tap-min);
+  border-radius: var(--radius-full); background: var(--surface-raised); overflow: hidden; }
+.rest-pill .progress { position: absolute; inset: 0 auto 0 0; background: var(--accent-soft); } /* width = remaining % */
+.rest-pill .add { position: relative; flex: 1; height: 100%; display: flex; align-items: center; gap: 10px; padding: 0 var(--space-2); }
+.rest-pill .add .ico { color: var(--accent); }
+.rest-pill .time { font: var(--numeric-md); font-variant-numeric: tabular-nums; }
+.rest-pill .hint { margin-left: auto; font: var(--footnote); color: var(--mute); }
+.rest-pill .skip { position: relative; height: 100%; padding: 0 var(--space-2); border-left: 1px solid var(--hairline); font: 600 15px/1 var(--font); }
+
+/* ── SegmentedFilter ───────────────────────────────── */
+.seg { display: flex; gap: var(--space-0-5); padding: 3px; background: var(--surface); border-radius: var(--radius-full); }
+.sheet .seg { background: var(--canvas); }
+.seg-opt { flex: 1; min-height: 38px; border-radius: var(--radius-full); font: 600 15px/1 var(--font); color: var(--mute); }
+.seg-opt[aria-selected="true"] { background: var(--surface-raised); color: var(--ink); }
+.sheet .seg-opt[aria-selected="true"] { background: var(--surface-high); }
+.filter-row { display: flex; gap: var(--space-1); overflow-x: auto; scrollbar-width: none; } /* only horizontal scroller allowed */
+.filter-row .seg-opt { flex: none; min-height: 36px; padding: 0 var(--space-2); }
+
+/* ── StatusBadge ───────────────────────────────────── */
+.badge { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: var(--radius-xs);
+  font: 600 12px/1.2 var(--font); font-variant-numeric: tabular-nums; }
+.badge.better { background: var(--better-soft); color: var(--better); }  /* ▲ or PR */
+.badge.worse  { background: var(--worse-soft);  color: var(--worse); }   /* ▼ */
+.badge.warn   { background: var(--warn-soft);   color: var(--warn); }    /* ⚠ */
+.delta.better { color: var(--better); } .delta.worse { color: var(--worse); } .delta.same { color: var(--mute); }
+.warn-note { display: flex; gap: var(--space-1); padding: var(--space-1-5) var(--space-2); background: var(--warn-soft); color: var(--warn); font: var(--subhead); }
+
+/* ── TabBar ────────────────────────────────────────── */
+.tabbar { flex: none; display: flex; height: calc(var(--tab-bar-height) + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom); background: var(--surface); border-top: 1px solid var(--hairline); }
+.tab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  font: 600 11px/1 var(--font); color: var(--mute); }
+.tab .ico { font-size: 24px; }
+.tab[aria-current="page"] { color: var(--accent); }
+
+/* ── Toast ─────────────────────────────────────────── */
+.toast { position: fixed; left: var(--space-2); right: var(--space-2); z-index: 35;
+  bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom) + var(--space-1)); /* JS lifts it above action bar / rest timer / sheet */
+  display: flex; align-items: center; gap: var(--space-1-5); min-height: var(--row-height);
+  padding: var(--space-0-5) var(--space-0-5) var(--space-0-5) var(--space-2);
+  background: var(--surface-raised); border: 1px solid var(--hairline); border-radius: var(--radius-lg);
+  animation: toast-in var(--motion); }
+.toast .msg { flex: 1; font: var(--subhead); color: var(--ink); }
+.toast .undo { height: var(--tap-min); padding: 0 var(--space-2); border-radius: var(--radius-md); font: 600 15px/1 var(--font); color: var(--accent); }
+.toast .undo:active { background: var(--surface-high); }
+
+/* ── Tall sheet (Log cardio) ───────────────────────── */
+.sheet.tall { top: 58px; display: flex; flex-direction: column; padding: 0; }
+.sheet.tall > .sheet-head { flex: none; padding: var(--space-1) var(--space-2) 0; }
+.sheet.tall > .sheet-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 var(--space-2) var(--space-2); }
+.sheet.tall > .sheet-foot { flex: none; display: flex; flex-direction: column; gap: var(--space-1);
+  padding: var(--space-1) var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom)); border-top: 1px solid var(--hairline); }
+.sheet-title-row { display: grid; grid-template-columns: 80px minmax(0, 1fr) 80px; align-items: center; min-height: var(--tap-min); }
+.sheet-title-row .t { text-align: center; font: var(--headline); }
+.sheet .list { background: var(--surface); }
+
+/* Form row: label left, borderless input right */
+.field-row { display: flex; align-items: center; gap: var(--space-1-5); min-height: var(--row-height); padding: 0 var(--space-2); }
+.list > .field-row + .field-row, .list > * + .field-row, .list > .field-row + * { border-top: 1px solid var(--hairline); }
+.field-row .label { flex: 1; font: var(--text-body); color: var(--ink); }
+.field-row .label.computed { color: var(--body); }
+.field-row .helper { display: block; font: var(--footnote); color: var(--mute); }
+.field-row .helper.error { color: var(--warn); }
+.field-row input { width: 96px; background: none; border: 0; text-align: right; font: var(--numeric-md);
+  color: var(--ink); font-variant-numeric: tabular-nums; color-scheme: dark; }
+.field-row input::placeholder, textarea::placeholder { color: var(--ash); opacity: 1; }
+.field-row .unit { width: 32px; font: var(--subhead); color: var(--mute); }
+.notes { width: 100%; min-height: 80px; padding: var(--space-1-5) var(--space-2); background: var(--surface);
+  border: 0; border-radius: var(--radius-lg); font: var(--text-body); color: var(--ink); resize: vertical; }
+.warn-note.rounded { border-radius: var(--radius-lg); }
+.rpe-row { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 0 var(--space-2); }
+.rpe-row .seg-opt { flex: none; width: var(--tap-min); height: var(--tap-min); min-height: 0; background: var(--canvas); font: var(--numeric-md); }
+.rpe-row .seg-opt[aria-selected="true"] { background: var(--surface-high); color: var(--ink); }
+
+/* ── History row with swipe-to-delete ───────────────── */
+.hist-week-head { display: flex; justify-content: space-between; align-items: baseline; margin-top: var(--space-3); padding: 0 var(--space-2) var(--space-1); }
+.swipe { position: relative; overflow: hidden; }
+.swipe + .swipe { border-top: 1px solid var(--hairline); }
+.swipe .swipe-action { position: absolute; right: 0; top: 0; bottom: 0; width: 88px; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 2px; font: 600 15px/1 var(--font); }
+.swipe .front { position: relative; display: flex; align-items: center; gap: var(--space-1-5); min-height: 60px;
+  padding: var(--space-1) var(--space-2); background: var(--surface); touch-action: pan-y; user-select: none;
+  transition: transform var(--motion); } /* JS sets translateX(0…-88px); no transition while dragging */
+.swipe .front.dragging { transition: none; }
+.type-tile { flex: none; width: 36px; height: 36px; border-radius: var(--radius-md); background: var(--surface-high);
+  display: grid; place-items: center; color: var(--mute); }
+.hist-meta { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; white-space: nowrap; }
+
+/* ── Hero figure + charts ──────────────────────────── */
+.hero { display: flex; align-items: baseline; gap: 6px; margin-top: 6px; }
+.hero .unit { font: var(--text-body); color: var(--mute); }
+.badge.neutral { background: var(--surface-high); color: var(--body); }
+.chart-box { background: var(--surface); border-radius: var(--radius-lg); padding: var(--space-2) var(--space-1-5) 10px; }
+/* SVG colours: gridlines --hairline, labels --mute 12px, main line --ink 2px, secondary dots --mute,
+   current-week bar --ink, other bars --surface-high, empty week --hairline. Never --accent. */
+
+/* ── Motion ────────────────────────────────────────── */
+@keyframes sheet-in { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sheet, .toast, .sheet-backdrop { animation: none; } }

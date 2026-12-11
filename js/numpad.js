@@ -2,7 +2,10 @@
  * Bottom-sheet number pad: big keys, steppers, no system keyboard.
  *
  * openNumpad({
- *   title, label,          // e.g. "Set 2 · Smith squat", "kg per side"
+ *   title, label,          // e.g. "Smith squat · Set 2", "kg per side" (shown under the value when there's no hint)
+ *   unit,                  // shown next to the value: "kg", "reps"
+ *   doneLabel,             // primary button when there's no `next` (default "Done"; "Save" for a weigh-in)
+ *   cancel: false,         // top-right button reads "Cancel" and closes without saving (else "Done" saves)
  *   value,                 // current number or null
  *   placeholder,           // suggestion shown greyed when value is null
  *   mode: 'number',        // 'number' | 'duration' (seconds, typed as h mm ss) | 'clock' (minutes after midnight, typed as hh mm)
@@ -10,7 +13,7 @@
  *   decimals: true,        // allow "." ('number' mode); a number = max decimals kept
  *   allowNegative: false,  // 'number' mode: adds a ± key (assisted bodyweight = negative kg)
  *   hint: (n) => string,   // live sub-line, e.g. "≈ 75 kg total"
- *   next: { label, run },  // optional second button (e.g. "Reps")
+ *   next: { label, run, primary },  // optional: the primary button becomes "Next: reps" (or `primary`) and runs it
  *   onCommit: (n|null) => void,
  *   inline: { back },      // open inside the current sheet; Done returns there with back()
  * })
@@ -78,15 +81,19 @@ const current = () => {
 function displayHTML() {
   const typed = pad.text !== '' || pad.value != null;
   const shown = pad.text !== '' ? fmtTyped() : fmtValue(pad.value ?? pad.placeholder ?? 0);
+  return `<span class="np-value${typed ? '' : ' is-suggested'}">${esc(shown)}</span>${pad.unit ? `<span class="unit">${esc(pad.unit)}</span>` : ''}`;
+}
+function hintHTML() {
   const invalid = pad.text !== '' && !Number.isFinite(typedValue());
-  const hint = invalid ? (pad.mode === 'clock' ? 'Not a valid time' : '') : pad.hint ? pad.hint(current()) : '';
-  return `<div class="np-value${typed ? '' : ' is-suggested'}">${esc(shown)}</div>
-    <div class="np-hint${invalid ? ' warn' : ''}">${esc(hint) || '&nbsp;'}</div>`;
+  const hint = invalid ? (pad.mode === 'clock' ? 'Not a valid time' : '') : (pad.hint ? pad.hint(current()) : '') || (pad.label !== pad.unit ? pad.label : '') || '';
+  return { cls: invalid ? 'np-hint warn' : 'np-hint', html: esc(hint || '') };
 }
 
 function refreshDisplay() {
   const el = document.getElementById('np-display');
   if (el) el.innerHTML = displayHTML();
+  const h = document.getElementById('np-hint');
+  if (h) { const { cls, html } = hintHTML(); h.className = cls; h.innerHTML = html; }
 }
 
 function stepLabel(d) {
@@ -100,28 +107,33 @@ export function openNumpad(opts) {
   pad.neg = pad.allowNegative && (pad.value ?? pad.placeholder ?? 0) < 0;
   const dot = pad.mode === 'number' && pad.decimals ? '.' : '';
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', dot, '0', 'back'];
+  const neg = pad.steps.filter((d) => d < 0), pos = pad.steps.filter((d) => d > 0);
+  const step = (d) => `<button class="np-step" data-act="np-step" data-d="${d}">${stepLabel(d)}</button>`;
+  const hint = hintHTML();
+  const primary = pad.next ? pad.next.primary || `Next: ${pad.next.label.toLowerCase()}` : pad.doneLabel || 'Done';
   const html = `
     <div class="np">
       <div class="np-head">
-        <div><div class="np-title">${esc(pad.title)}</div><div class="np-label">${esc(pad.label)}</div></div>
-        <div id="np-display" class="np-display" aria-live="polite">${displayHTML()}</div>
+        <div class="np-title">${esc(pad.title)}</div>
+        <button class="btn-text" data-act="${pad.cancel ? 'np-cancel' : 'np-done'}">${pad.cancel ? 'Cancel' : 'Done'}</button>
       </div>
       <div class="np-steps">
-        ${pad.allowNegative && pad.mode === 'number' ? '<button class="np-step" data-act="np-sign" aria-label="Plus or minus">±</button>' : ''}
-        ${pad.steps.map((d) => `<button class="np-step" data-act="np-step" data-d="${d}">${stepLabel(d)}</button>`).join('')}
+        <div class="np-side">${pad.allowNegative && pad.mode === 'number' ? '<button class="np-step" data-act="np-sign" aria-label="Plus or minus">±</button>' : ''}${neg.map(step).join('')}</div>
+        <div id="np-display" class="np-display" aria-live="polite">${displayHTML()}</div>
+        <div class="np-side">${pos.map(step).join('')}</div>
       </div>
+      <div id="np-hint" class="${hint.cls}">${hint.html}</div>
       <div class="np-keys">
         ${keys.map((k) => (k === ''
-          ? '<span></span>'
-          : `<button class="np-key" data-act="np-key" data-k="${k}" aria-label="${k === 'back' ? 'Delete' : k}">${k === 'back' ? icon('backspace', 26) : k}</button>`)).join('')}
+          ? '<button class="np-key" disabled aria-hidden="true" tabindex="-1">.</button>'
+          : `<button class="np-key" data-act="np-key" data-k="${k}" aria-label="${k === 'back' ? 'Delete' : k}">${k === 'back' ? icon('backspace', 28) : k}</button>`)).join('')}
       </div>
       <div class="np-foot">
-        ${pad.next ? `<button class="btn" data-act="np-next">${esc(pad.next.label)}</button>` : ''}
-        <button class="btn btn-primary" data-act="np-done">Done</button>
+        <button class="btn btn-primary" data-act="${pad.next ? 'np-next' : 'np-done'}">${esc(primary)}</button>
       </div>
     </div>`;
   if (pad.inline) updateSheet(html);
-  else openSheet(html, { label: pad.title });
+  else openSheet(html, { label: pad.title, backdrop: false, numpad: true });
 }
 
 /** Value to save: null if cleared; the old value if nothing valid was typed. */
@@ -182,6 +194,12 @@ actions['np-done'] = () => {
   if (inline) { onCommit?.(v); inline.back(); return; }
   closeSheet();
   onCommit?.(v);
+};
+
+actions['np-cancel'] = () => {
+  const { inline } = pad;
+  if (inline) { inline.back(); return; }
+  closeSheet();
 };
 
 actions['np-next'] = () => {

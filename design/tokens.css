@@ -1,0 +1,74 @@
+/* Gym Log design tokens. Paste at the top of css/app.css (replaces the old tokens). */
+:root {
+  color-scheme: dark;
+
+  /* Surfaces: canvas → surface → surface-raised → surface-high. No shadows anywhere. */
+  --canvas: #07080A;
+  --surface: #101113;
+  --surface-raised: #18191B;
+  --surface-high: #222326;
+  --hairline: #2A2C2E;
+  --hairline-strong: rgba(255, 255, 255, 0.16);
+
+  /* Text */
+  --ink: #F4F4F6;   /* primary text and all numbers */
+  --body: #CDCDCD;  /* sentences */
+  --mute: #9C9C9D;  /* metadata, units, Previous column */
+  --ash: #6A6B6C;   /* disabled + placeholder digits only */
+
+  /* The single brand colour */
+  --accent: #FF7A1A;
+  --accent-pressed: #E0660F;
+  --accent-soft: rgba(255, 122, 26, 0.15);
+  --on-accent: #0B0B0C; /* text on orange: near-black, never white */
+  --focus: var(--accent);
+
+  /* Status: meaning only, always paired with a glyph */
+  --better: #59D499;      /* ▲ / PR */
+  --better-soft: rgba(89, 212, 153, 0.15);
+  --worse: #FF5C72;       /* ▼ */
+  --worse-soft: rgba(255, 92, 114, 0.15);
+  --warn: #FFC533;        /* ⚠ */
+  --warn-soft: rgba(255, 197, 51, 0.15);
+  --danger: var(--worse);
+
+  /* Type: system font only, no web fonts */
+  --font: -apple-system, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  --large-title: 700 32px/1.15 var(--font);
+  --title: 700 22px/1.2 var(--font);
+  --headline: 600 17px/1.3 var(--font);
+  --text-body: 400 17px/1.4 var(--font);
+  --subhead: 400 15px/1.35 var(--font);
+  --footnote: 400 13px/1.35 var(--font);
+  --caption: 600 12px/1.3 var(--font); /* uppercase, letter-spacing .06em */
+  --numeric-xl: 700 48px/1 var(--font);
+  --numeric-lg: 600 28px/1.1 var(--font);
+  --numeric-md: 600 17px/1.3 var(--font);
+
+  /* Spacing: 8-pt grid */
+  --space-0-5: 4px;
+  --space-1: 8px;
+  --space-1-5: 12px;
+  --space-2: 16px;  /* screen margin, row padding */
+  --space-3: 24px;  /* between exercise blocks */
+  --space-4: 32px;
+  --space-6: 48px;  /* clears sticky button / tab bar */
+
+  /* Radius */
+  --radius-xs: 4px;    /* status badges */
+  --radius-sm: 6px;    /* set cells, check button */
+  --radius-md: 8px;    /* buttons, keys */
+  --radius-lg: 10px;   /* grouped lists, toasts */
+  --radius-xl: 16px;   /* sheet top corners */
+  --radius-full: 9999px; /* filter segments, rest-timer pill */
+
+  /* Sizes */
+  --tap-min: 44px;
+  --row-height: 52px;
+  --button-height: 50px;
+  --tab-bar-height: 56px;
+  --numpad-key: 56px;
+
+  /* Motion: sheets and toasts only */
+  --motion: 180ms ease-out;
+}

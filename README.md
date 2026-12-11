@@ -3,6 +3,10 @@
 A mobile-first web app (PWA) to log gym workouts and cardio (running, swimming, golf), get a session report, track progress and body weight, and export everything as one clean JSON file for an AI coach.
 Plain HTML + CSS + JavaScript: no backend, no build step, no dependencies. It works offline and installs on your phone's home screen.
 
+## Look
+
+The app follows the design handoff in `design/` (spec, tokens, components, clickable mockup). Screenshots at 390 × 844 are in `design/screenshots/`. See `DESIGN.md` for the short version and the few places where the app keeps its own behaviour.
+
 ## Features
 
 Four tabs: **Train · History · Progress · Body**. Settings and the exercise library open from the icon at the top of Train.
@@ -298,15 +302,16 @@ js/numpad.js           bottom-sheet number pad (numbers, durations, clock times)
 js/rest.js             rest timer (+ 10 s warning, test rest)
 js/sound.js            rest sounds (Web Audio synths), iPhone audio unlock, your own sound (IndexedDB)
 js/swipe.js            swipe-to-delete
-js/ui.js, icons.js     headers, exercise picker, file saving, line icons
+js/ui.js, icons.js     headers, exercise picker, file saving, line icons (Phosphor Regular, MIT, inlined)
 js/parser.js           notes parser + fuzzy exercise matching
 js/stats.js            loads, volume, PRs, progression, weekly check, body weight
 js/report.js           session report + copyable text
-js/chart.js            small SVG line chart with tap tooltip
+js/chart.js            small SVG line chart (ink line, mute dots) with tap tooltip
 js/store.js            localStorage, data upgrades, backup export/import
 js/library.js          default exercise library, exercise types, rest groups
 js/util.js             dates, formatting helpers
 icons/                 app icons
 tests/                 node:test unit tests (+ fixtures of real stored data)
-DESIGN.md              design rules
+DESIGN.md              design rules (short), pointing to design/
+design/                design handoff: DESIGN.md, tokens.css, components.css, gym-log-mockup.html, screenshots/
 ```

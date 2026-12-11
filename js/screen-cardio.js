@@ -10,7 +10,7 @@ import { head, datePick } from './ui.js';
 import {
   CARDIO_TYPES, RUN_TYPES, SWIM_STYLES, normalizeCardio, cardioMissing, cardioWarnings, easyRunTooHard, compareCardio,
   fmtDuration, fmtPace, paceSecPerKm, speedKmh, swimLaps, pacePer100m, startLocalOf, minutesOfDay, cardioDate, cardioTime,
-  LIMITS,
+  LIMITS, weeklyLoad,
 } from './cardio.js';
 import { weekLoadHTML } from './week-ui.js';
 import { today, fmtDate, fmtNum, esc } from './util.js';
@@ -77,7 +77,7 @@ function formToRecord(f) {
 export function openCardioLog(record = null) {
   if (record) app.ui.cardioForm = formFromRecord(record);
   else if (!app.ui.cardioForm || app.ui.cardioForm.id) app.ui.cardioForm = blankForm();
-  openSheet(formHTML(), { label: 'Log cardio' });
+  openSheet(formHTML(), { label: 'Log cardio', tall: true });
 }
 
 const f = () => app.ui.cardioForm;
@@ -88,36 +88,35 @@ function back() {
   if (panel) panel.scrollTop = scrollY;
 }
 
-function seg(name, options, current, act = 'cf-set') {
+function seg(name, options, current, act = 'cf-set', icons = null) {
   return `<div class="seg" role="radiogroup">${Object.entries(options).map(([v, label]) =>
-    `<button class="${String(v) === String(current) ? 'on' : ''}" role="radio" aria-checked="${String(v) === String(current)}" data-act="${act}" data-f="${name}" data-v="${esc(v)}">${esc(label)}</button>`).join('')}</div>`;
+    `<button class="${String(v) === String(current) ? 'on' : ''}" role="radio" aria-checked="${String(v) === String(current)}" data-act="${act}" data-f="${name}" data-v="${esc(v)}">${icons ? icon(icons[v], 20) : ''}${esc(label)}</button>`).join('')}</div>`;
 }
-function chips(name, options, current) {
-  return `<div class="chips">${Object.entries(options).map(([v, label]) =>
-    `<button class="chip${String(v) === String(current) ? ' on' : ''}" data-act="cf-set" data-f="${name}" data-v="${esc(v)}">${esc(label)}</button>`).join('')}</div>`;
-}
-/** A tappable row that opens the number pad. */
-function numRow(field, label, value, { unit = '', required = false, optional = false } = {}) {
+/** A tappable row that opens the number pad. `help` is a second line under the label. */
+function numRow(field, label, value, { unit = '', required = false, optional = false, help = '', helpWarn = false } = {}) {
   const empty = value == null || value === '';
   return `<button class="fr" data-act="cf-num" data-f="${field}">
-    <span class="fr-l">${esc(label)}</span>
-    <span class="fr-v${empty ? (required ? ' warn' : ' faint') : ''}">${empty ? (required ? 'Required' : optional ? 'Optional' : '–') : `${esc(value)}${unit ? ` <small>${unit}</small>` : ''}`}</span></button>`;
+    <span class="fr-l">${esc(label)}${help ? `<small class="${helpWarn ? 'warn' : ''}">${esc(help)}</small>` : ''}</span>
+    <span class="fr-v${empty ? ' faint' : ''}">${empty ? (required ? '0:00:00' : optional ? 'Optional' : '–') : esc(value)}${unit && !(empty && optional) ? `<small>${unit}</small>` : ''}</span></button>`;
 }
+/** A worked-out value: read-only, label in `body`. */
+const calcRow = (label, value, unit) => `<div class="fr calc-row"><span class="fr-l">${label}</span><span class="fr-v${value == null ? ' faint' : ''}">${value ?? '–'}<small>${unit}</small></span></div>`;
 
-function calcLine(fm) {
-  const parts = [];
+function calcRows(fm) {
   if (fm.type === 'run') {
     const p = paceSecPerKm(fm.durationSec, fm.run.distanceKm);
     const v = speedKmh(fm.durationSec, fm.run.distanceKm);
-    if (p != null) parts.push(`Pace <b>${fmtPace(p)}</b> /km`, `<b>${fmtNum(v, 2)}</b> km/h`);
-  } else if (fm.type === 'swim') {
+    return calcRow('Pace', p != null ? fmtPace(p) : null, '/km') + calcRow('Speed', v != null ? v.toFixed(1) : null, 'km/h');
+  }
+  if (fm.type === 'swim') {
     const laps = swimLaps(fm.swim.distanceM, fm.swim.poolLengthM);
     const p = pacePer100m(fm.durationSec, fm.swim.distanceM);
-    if (laps != null) parts.push(`<b>${fmtNum(laps, 2)}</b> laps`);
-    if (p != null) parts.push(`Pace <b>${fmtPace(p)}</b> /100 m`);
+    return calcRow('Laps', laps != null ? fmtNum(laps, 2) : null, '') + calcRow('Pace', p != null ? fmtPace(p) : null, '/100 m');
   }
-  return parts.length ? `<div class="calc">${icon('activity', 16)}<span>${parts.join(' · ')}</span></div>` : '';
+  return '';
 }
+
+const SECTION = { run: 'Run', swim: 'Swim', golf: 'Golf' };
 
 function formHTML() {
   const fm = f();
@@ -129,51 +128,57 @@ function formHTML() {
 
   const typeFields = fm.type === 'run' ? `
       ${numRow('run.distanceKm', 'Distance', r.distanceKm != null ? fmtNum(r.distanceKm, 2) : null, { unit: 'km' })}
-      <div class="fr-block"><div class="fr-l">Session</div>${chips('run.sessionType', RUN_TYPES, r.sessionType)}</div>
+      <div class="fr-block"><div class="fr-l">Session</div>${seg('run.sessionType', RUN_TYPES, r.sessionType)}</div>
       ${r.sessionType === 'intervals' ? `
         ${numRow('run.ivReps', 'Reps', r.ivReps, { unit: '×' })}
         <div class="fr-block"><div class="fr-l">Each rep by</div>${seg('run.ivBy', { distance: 'Distance', time: 'Time' }, r.ivBy)}</div>
         ${r.ivBy === 'distance' ? numRow('run.ivDistM', 'Rep distance', r.ivDistM, { unit: 'm' }) : numRow('run.ivTimeSec', 'Rep time', r.ivTimeSec ? fmtDuration(r.ivTimeSec) : null)}
-        ${numRow('run.ivRestSec', 'Rest', r.ivRestSec ? fmtDuration(r.ivRestSec) : null)}` : ''}`
+        ${numRow('run.ivRestSec', 'Rest', r.ivRestSec ? fmtDuration(r.ivRestSec) : null)}` : ''}
+      ${calcRows(fm)}`
     : fm.type === 'swim' ? `
       ${numRow('swim.distanceM', 'Distance', s.distanceM, { unit: 'm' })}
       <div class="fr-block"><div class="fr-l">Pool</div>${seg('swim.poolLengthM', { 25: '25 m', 50: '50 m' }, s.poolLengthM)}</div>
-      <div class="fr-block"><div class="fr-l">Main style</div>${chips('swim.style', SWIM_STYLES, s.style)}</div>`
+      <div class="fr-block"><div class="fr-l">Main style</div>${seg('swim.style', { freestyle: 'Free', breaststroke: 'Breast', backstroke: 'Back', medley: 'Medley' }, s.style)}</div>
+      ${calcRows(fm)}`
       : `
-      <div class="fr-block"><div class="fr-l">Holes</div>${seg('golf.holes', { 9: '9 holes', 18: '18 holes' }, g.holes)}</div>
-      <div class="fr-block"><div class="fr-l">Getting around</div>${seg('golf.walked', { true: 'Walked', false: 'Cart' }, g.walked)}</div>
+      <div class="fr-block"><div class="fr-l">Holes</div>${seg('golf.holes', { 9: '9', 18: '18' }, g.holes)}</div>
+      <div class="fr-block"><div class="fr-l">Got around</div>${seg('golf.walked', { true: 'Walked', false: 'Cart' }, g.walked)}</div>
       ${numRow('golf.steps', 'Steps', g.steps, { optional: true })}`;
 
   const moreFields = fm.type === 'run'
     ? `${numRow('run.cadenceSpm', 'Cadence', r.cadenceSpm, { unit: 'steps/min', optional: true })}${numRow('run.strideCm', 'Avg stride', r.strideCm, { unit: 'cm', optional: true })}`
     : fm.type === 'swim'
-      ? `${numRow('swim.strokes', 'Strokes', s.strokes, { optional: true })}${numRow('swim.swolf', 'Avg SWOLF', s.swolf, { optional: true })}`
+      ? `${numRow('swim.strokes', 'Strokes', s.strokes, { optional: true })}${numRow('swim.swolf', 'SWOLF', s.swolf, { optional: true })}`
       : '';
+  const dur = fm.durationSec ? fmtDuration(fm.durationSec) : null;
 
   return `
-    <div class="sheet-bar"><div class="sheet-title">${fm.id ? 'Edit cardio' : 'Log cardio'}</div>
-      <button class="btn-text" data-act="cf-cancel">${fm.id ? 'Cancel' : 'Discard'}</button></div>
-    ${seg('type', CARDIO_TYPES, fm.type, 'cf-type')}
+    <div class="sheet-title-row"><button class="btn-text" data-act="cf-cancel">Cancel</button>
+      <div class="t">${fm.id ? 'Edit cardio' : 'Log cardio'}</div><span></span></div>
+    ${seg('type', CARDIO_TYPES, fm.type, 'cf-type', TYPE_ICON)}
+    <div class="section-title">When</div>
     <div class="frs">
       <div class="fr"><span class="fr-l">Date</span>${datePick(fm.date, `data-input="cf-date" max="${today()}" aria-label="Date"`, 'fr-v')}</div>
       ${numRow('startMin', 'Start time', fmtClock(fm.startMin))}
-      ${numRow('durationSec', 'Duration', fm.durationSec ? fmtDuration(fm.durationSec) : null, { required: true })}
-      ${typeFields}
+      ${numRow('durationSec', 'Duration', dur, { required: true, help: dur || (fm.triedSave ? 'Add a duration to save' : 'Required'), helpWarn: !dur && fm.triedSave })}
     </div>
-    ${calcLine(fm)}
+    <div class="section-title">${SECTION[fm.type]}</div>
+    <div class="frs">${typeFields}</div>
+    ${fm.type !== 'golf' ? `<p class="foot-note">${fm.type === 'run' ? 'Pace and speed are' : 'Laps and pace are'} worked out for you.</p>` : ''}
+    <div class="section-title">How it felt · optional</div>
     <div class="frs">
-      ${numRow('avgHr', 'Avg heart rate', fm.avgHr, { unit: 'bpm', optional: true })}
-      ${numRow('maxHr', 'Max heart rate', fm.maxHr, { unit: 'bpm', optional: true })}
+      ${numRow('avgHr', 'Average HR', fm.avgHr, { unit: 'bpm', optional: true })}
+      ${numRow('maxHr', 'Max HR', fm.maxHr, { unit: 'bpm', optional: true })}
       ${numRow('calories', 'Calories', fm.calories, { unit: 'kcal', optional: true })}
-      <div class="fr-block"><div class="fr-l">Effort <span class="faint">RPE 1–10</span></div>
+      <div class="fr-block"><div class="fr-l">Effort <small class="inline">RPE 1–10</small></div>
         <div class="rpe" role="radiogroup" aria-label="Effort, 1 to 10">${Array.from({ length: 10 }, (_, i) => i + 1).map((n) =>
           `<button class="${fm.rpe === n ? 'on' : ''}" role="radio" aria-checked="${fm.rpe === n}" data-act="cf-rpe" data-v="${n}">${n}</button>`).join('')}</div></div>
-      ${moreFields ? (fm.more ? moreFields : `<button class="fr" data-act="cf-more"><span class="fr-l muted">More details</span><span class="fr-v faint">${fm.type === 'run' ? 'Cadence, stride' : 'Strokes, SWOLF'} ${icon('chevronDown', 18)}</span></button>`) : ''}
+      ${moreFields ? (fm.more ? moreFields : `<button class="fr" data-act="cf-more"><span class="fr-l">More details</span><span class="fr-v faint">${fm.type === 'run' ? 'Cadence, stride' : 'Strokes, SWOLF'} ${icon('chevronDown', 18)}</span></button>`) : ''}
     </div>
-    <label class="label" for="cf-notes">Notes</label>
+    <label class="section-title" for="cf-notes">Notes</label>
     <textarea class="input" id="cf-notes" rows="2" data-input="cf-notes" placeholder="Optional">${esc(fm.notes)}</textarea>
-    ${warns.length ? `<div class="warns">${warns.map((w) => `<div class="warn-line">${icon('alert', 18)}<span>${esc(w)}</span></div>`).join('')}</div>` : ''}
-    <div class="sheet-foot"><button class="btn btn-primary" data-act="cf-save">${fm.id ? 'Save changes' : 'Save'}</button></div>`;
+    <div class="sheet-foot">${warns.length ? `<div class="warns">${warns.map((w) => `<div class="warn-note rounded">${icon('alert', 18)}<span>${esc(w)}</span></div>`).join('')}</div>` : ''}
+      <button class="btn btn-primary" data-act="cf-save">${fm.id ? 'Save changes' : 'Save'}</button></div>`;
 }
 
 const fmtClock = (m) => (m == null ? null : `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
@@ -252,7 +257,7 @@ actions['cf-save'] = () => {
   let rec;
   try { rec = normalizeCardio(formToRecord(fm)); } catch (e) { return toast(e.message); }
   const missing = cardioMissing(rec);
-  if (missing) return toast(missing);
+  if (missing) { fm.triedSave = true; keepScroll(); return toast(missing); }
   const list = app.state.cardio;
   const i = list.findIndex((x) => x.id === rec.id);
   if (i >= 0) list[i] = rec; else list.push(rec);
@@ -262,8 +267,13 @@ actions['cf-save'] = () => {
   app.ui.cardioForm = null;
   closeSheet();
   haptic([10, 60, 10]);
-  if (location.hash === `#cardio/${rec.id}`) rerender(); else go(`#cardio/${rec.id}`);
-  toast(i >= 0 ? 'Changes saved' : `${CARDIO_TYPES[rec.type]} saved`);
+  if (i >= 0) {
+    if (location.hash === `#cardio/${rec.id}`) rerender(); else go(`#cardio/${rec.id}`);
+    toast('Changes saved');
+  } else {
+    rerender();
+    openCardioReport(rec);
+  }
 };
 
 /* ================================================================== */
@@ -273,27 +283,6 @@ actions['cf-save'] = () => {
 export function cardioTitle(c) {
   if (c.type === 'run') return `${RUN_TYPES[c.run?.sessionType] || ''} run`.trim();
   return CARDIO_TYPES[c.type];
-}
-
-const stat = (v, l, unit = '') => `<div class="stat"><div class="v">${v ?? '–'}${v != null && unit ? `<small>${unit}</small>` : ''}</div><div class="l">${l}</div></div>`;
-
-function statsHTML(c) {
-  if (c.type === 'run') {
-    return stat(c.run.distanceKm != null ? fmtNum(c.run.distanceKm, 2) : null, 'Distance', 'km')
-      + stat(c.durationSec ? fmtDuration(c.durationSec) : null, 'Time')
-      + stat(c.run.paceSecPerKm != null ? fmtPace(c.run.paceSecPerKm) : null, 'Pace', '/km')
-      + stat(c.avgHr, 'Avg HR');
-  }
-  if (c.type === 'swim') {
-    return stat(c.swim.distanceM, 'Distance', 'm')
-      + stat(c.durationSec ? fmtDuration(c.durationSec) : null, 'Time')
-      + stat(c.swim.paceSecPer100m != null ? fmtPace(c.swim.paceSecPer100m) : null, 'Pace', '/100m')
-      + stat(c.swim.laps != null ? fmtNum(c.swim.laps, 2) : null, 'Laps');
-  }
-  return stat(c.golf.holes, 'Holes')
-    + stat(c.durationSec ? fmtDuration(c.durationSec) : null, 'Time')
-    + stat(c.golf.steps != null ? (c.golf.steps >= 10000 ? `${fmtNum(c.golf.steps / 1000, 1)}k` : c.golf.steps) : null, 'Steps')
-    + stat(c.avgHr, 'Avg HR');
 }
 
 function detailRows(c) {
@@ -320,32 +309,68 @@ function detailRows(c) {
   return rows.filter(([, v]) => v != null && v !== '');
 }
 
+const WORDS = { Pace: ['slower', 'faster'], Distance: ['longer', 'shorter'], Duration: ['longer', 'shorter'] };
 function deltaHTML(row) {
-  if (row.dir === 'same') return '<span class="delta same">=</span>';
+  if (row.dir === 'same') return '<span class="delta same">= same</span>';
   const cls = row.good == null ? 'muted' : row.good ? 'up' : 'down';
-  return `<span class="delta ${cls}">${row.dir === 'up' ? '▲' : '▼'} ${esc(row.diff)}</span>`;
+  const [upW, downW] = WORDS[row.label] || ['higher', 'lower'];
+  const glyph = row.good == null ? (row.dir === 'up' ? '▲' : '▼') : row.good ? '▲' : '▼';
+  return `<span class="delta ${cls}">${glyph} ${esc(row.diff)} ${row.dir === 'up' ? upW : downW}</span>`;
+}
+
+/** The hero figure: pace for a run or swim, the duration for golf (or when there's no pace). */
+function heroHTML(c) {
+  const [v, unit] = c.type === 'run' && c.run.paceSecPerKm != null ? [fmtPace(c.run.paceSecPerKm), '/km']
+    : c.type === 'swim' && c.swim.paceSecPer100m != null ? [fmtPace(c.swim.paceSecPer100m), '/100 m']
+      : [c.durationSec ? fmtDuration(c.durationSec) : '–', ''];
+  return `<div class="hero"><span class="big">${esc(v)}</span>${unit ? `<span class="unit">${unit}</span>` : ''}</div>`;
+}
+
+const capOf = (c) => [CARDIO_TYPES[c.type], c.type === 'run' ? RUN_TYPES[c.run?.sessionType] : c.type === 'golf' && c.golf?.holes ? `${c.golf.holes} holes` : null, fmtDate(cardioDate(c))].filter(Boolean).join(' · ');
+
+/** Caption, title, hero, comparison with the last one and the notes. Shared by the sheet after Save and the page. */
+function reportCore(c, title) {
+  const cmp = compareCardio(app.state, c);
+  const warns = cardioWarnings(c);
+  const label = CARDIO_TYPES[c.type].toLowerCase();
+  const notes = [
+    ...(easyRunTooHard(c) ? [`Average HR ${c.avgHr} on an easy run. This was harder than easy; slow down next time.`] : []),
+    ...warns.map((w) => `Check: ${w}`),
+  ];
+  return `
+    <div class="sheet-cap">${esc(capOf(c))}</div>
+    <div class="sheet-title">${esc(title)}</div>
+    ${heroHTML(c)}
+    <div class="section-title">${cmp.prev ? `Against your last ${label} · ${esc(fmtDate(cardioDate(cmp.prev)))}` : `Against your last ${label}`}</div>
+    ${cmp.prev ? (cmp.rows.length ? `<div class="list">${cmp.rows.map((r) => `
+      <div class="cmp-row"><span class="cmp-l">${esc(r.label === 'Avg HR' ? 'Average HR' : r.label)}<small>Last time: ${esc(r.prev)}${r.unit ? ` ${esc(r.unit)}` : ''}</small></span>
+        <span class="cmp-v">${esc(r.cur)}${r.unit ? ` ${esc(r.unit)}` : ''}</span>${deltaHTML(r)}</div>`).join('')}</div>`
+      : '<p class="foot-note">Not enough numbers in both to compare.</p>')
+      : `<p class="foot-note">First ${label} logged. The next one will be compared with this.</p>`}
+    ${notes.map((w) => `<div class="warn-note rounded">${icon('alert', 18)}<span>${esc(w)}</span></div>`).join('')}`;
+}
+
+/** Shown after saving a new activity. */
+export function openCardioReport(c) {
+  openSheet(`${reportCore(c, `${CARDIO_TYPES[c.type]} saved`)}
+    ${weekFlagHTML(c)}
+    <div class="sheet-foot"><button class="btn btn-primary" data-act="sheet-close">Done</button></div>`, { label: `${CARDIO_TYPES[c.type]} saved` });
+}
+
+/** The weekly flag: this run was hard and squats / hex bar came the next day. */
+function weekFlagHTML(c) {
+  return weeklyLoad(app.state, cardioDate(c)).hardRunFlags.filter((x) => x.run.id === c.id).map(({ session }) =>
+    `<div class="warn-note rounded">${icon('alert', 18)}<span>Hard run, then squats / hex bar ${esc(fmtDate(session.date))}. Keep a day between them.</span></div>`).join('');
 }
 
 export function renderCardio(id) {
   const $app = document.getElementById('app');
   const c = app.state.cardio.find((x) => x.id === id);
   if (!c) { $app.innerHTML = head({ title: 'Not found', back: { href: '#history', label: 'History' } }); return; }
-  const cmp = compareCardio(app.state, c);
-  const warns = cardioWarnings(c);
-  const prevLabel = cmp.prev ? `${fmtDate(cardioDate(cmp.prev))}${cmp.prev.type === 'run' ? ` · ${(RUN_TYPES[cmp.prev.run?.sessionType] || '').toLowerCase()}` : ''}` : '';
 
   $app.innerHTML = `
-    ${head({ title: cardioTitle(c), sub: `${fmtDate(cardioDate(c), true)} · ${cardioTime(c)}`, back: { href: '#history', label: 'History' } })}
-    <div class="stats">${statsHTML(c)}</div>
-    ${easyRunTooHard(c) ? `<div class="warn-line">${icon('alert', 18)}<span>Avg HR ${c.avgHr} on an easy run. This was harder than easy; slow down next time.</span></div>` : ''}
-    ${warns.map((w) => `<div class="warn-line">${icon('alert', 18)}<span>Check: ${esc(w)}</span></div>`).join('')}
-
-    <div class="section-title">vs last ${CARDIO_TYPES[c.type].toLowerCase()}${prevLabel ? `<span class="count">${esc(prevLabel)}</span>` : ''}</div>
-    ${cmp.prev ? `<div class="list">${cmp.rows.map((r) => `
-      <div class="cmp-row"><span class="muted">${esc(r.label)}</span>
-        <span class="cmp-v">${esc(r.cur)}${r.unit ? ` <small>${esc(r.unit)}</small>` : ''}</span>
-        <span class="cmp-was faint">was ${esc(r.prev)}</span>${deltaHTML(r)}</div>`).join('') || '<p class="small muted" style="padding:12px 0">Not enough numbers in both to compare.</p>'}</div>`
-      : `<p class="small muted">First ${CARDIO_TYPES[c.type].toLowerCase()} logged. The next one will be compared with this.</p>`}
+    <div class="nav-row"><a class="nav-back" href="#history">${icon('chevronLeft', 24)}History</a></div>
+    <div class="cardio-page">${reportCore(c, cardioTitle(c))}</div>
 
     <div class="section-title">Details</div>
     <div class="list">${detailRows(c).map(([k, v]) => `<div class="kv"><span class="muted">${esc(k)}</span><span>${esc(v)}</span></div>`).join('')}
@@ -355,7 +380,7 @@ export function renderCardio(id) {
 
     <div class="list" style="margin-top:24px">
       <button class="li" data-act="cardio-edit" data-id="${c.id}"><span class="li-icon">${icon('pencil', 20)}</span><div class="li-main"><div class="li-title">Edit</div></div></button>
-      <button class="li" data-act="cardio-delete" data-id="${c.id}"><span class="li-icon down">${icon('trash', 20)}</span><div class="li-main"><div class="li-title down">Delete</div></div></button>
+      <button class="li danger" data-act="cardio-delete" data-id="${c.id}"><span class="li-icon">${icon('trash', 20)}</span><div class="li-main"><div class="li-title">Delete</div></div></button>
     </div>`;
 }
 
@@ -367,7 +392,7 @@ actions['cardio-edit'] = (el) => {
 export function deleteCardio(id) {
   const c = app.state.cardio.find((x) => x.id === id);
   if (!c) return;
-  withUndo(`${cardioTitle(c)} of ${fmtDate(cardioDate(c))} deleted`, () => {
+  withUndo('Session removed', () => {
     app.state.cardio = app.state.cardio.filter((x) => x.id !== id);
   });
 }

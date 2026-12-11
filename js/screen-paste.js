@@ -80,10 +80,10 @@ function renderEditor() {
       sub: `${ed.exercises.length} exercise${ed.exercises.length === 1 ? '' : 's'} · ${sets} set${sets === 1 ? '' : 's'}${flagged ? ` · <span class="warn">${flagged} to check</span>` : ''}`,
       back: isPaste ? { href: '#paste', label: 'Edit text' } : { href: `#report/${ed.sessionId}`, label: 'Report' },
     })}
-    <div class="field-row" style="border-top:1px solid var(--line)"><label for="ed-date">Date</label>
-      ${datePick(ed.date, `id="ed-date" data-change="ed-date" max="${today()}"`)}</div>
+    <div class="list" style="margin-top:16px"><div class="field-row"><label for="ed-date">Date</label>
+      ${datePick(ed.date, `id="ed-date" data-change="ed-date" max="${today()}"`)}</div></div>
     <div class="editor-blocks">${blocksHTML(ed, 'editor')}</div>
-    <button class="btn" data-act="ed-add-exercise" style="margin-top:16px">${icon('plus', 20)}Add exercise</button>
+    <button class="btn btn-secondary" data-act="ed-add-exercise" style="margin-top:16px">${icon('plus', 20)}Add exercise</button>
     ${ed.skipped.length ? `<div class="section-title">Ignored lines</div>${ed.skipped.map((s) =>
       `<div class="ignored">Line ${s.lineNo} · ${esc(s.line)} <span class="faint">— ${esc(s.reason)}</span></div>`).join('')}` : ''}
     <div class="action-bar"><div class="btn-row">

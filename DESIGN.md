@@ -1,62 +1,24 @@
 # Design rules
 
-Gym Log is a tool you use between sets, one-handed and tired. Every screen must read at a glance and every tap target must be easy to hit. These rules apply to every new screen, cardio included. The tokens live at the top of `css/app.css`.
+The design spec now lives in **[design/DESIGN.md](design/DESIGN.md)**, with its tokens (`design/tokens.css`), component classes (`design/components.css`) and the clickable mockup (`design/gym-log-mockup.html`). The app's own stylesheet, `css/app.css`, uses the same tokens and class names. Screenshots of the app at 390 × 844 are in `design/screenshots/`.
 
-## Look
+## In short
 
-- **Dark only.** Background `#0B0B0C`; surfaces `#151517` (sheets, inputs), `#1C1C1F` (buttons, cells) and `#26262A` (pressed, keys); dividers `#1F1F22`.
-- **Text**: `#F2F2F3`, secondary `#A1A1A6`, faint `#636368`.
-- **One accent, orange `#FF6A1A`**, used for:
-  - the primary action on a screen (one per screen);
-  - the active tab;
-  - PRs and "progress" highlights;
-  - the current week in a bar list;
-  - chart lines.
+- **Dark only.** Canvas `#07080A`, surfaces `#101113` / `#18191B` / `#222326`, hairlines `#2A2C2E`.
+- **Text**: ink `#F4F4F6`, body `#CDCDCD`, mute `#9C9C9D`, ash `#6A6B6C` (placeholders and disabled only).
+- **One accent fill per screen**, orange `#FF7A1A`: the main action (Start workout, Finish, Save, Log weigh-in). The only other orange is the tick on a done set, the active tab and the rest timer.
+- **Status colours**, used for nothing else and always with ▲ ▼ ⚠ or a word: better `#59D499`, worse / delete `#FF5C72`, warning `#FFC533`.
+- **Grouped lists** (`.list`) on `surface`, radius 10, hairline dividers. No shadows, gradients or cards.
+- **Charts** never use the accent: the main series is an `ink` line, the secondary one `mute` dots; hairline grid, scale on the right.
+- **Icons**: inline SVG line icons (Phosphor Regular, MIT), 24 px, in `js/icons.js`. No web fonts and no CDN, so the app works offline.
+- **Bottom stack**: the action bar sits above the rest timer, which sits above the tab bar. The number pad has no backdrop so the row being edited stays visible.
 
-  Never use it for decoration.
-- **Meaning colours**, used for nothing else:
-  - green `#32D74B` = better than last time (▲ or ▼, whichever is the good direction for that measure);
-  - red `#FF453A` = worse than last time, or a destructive action (*Delete*);
-  - amber `#FFB020` = needs your attention (lines to fix, warnings, the easy-run check, the hard-run-before-legs flag). It always comes with an icon or a text label, never colour alone.
-- **No** gradients, glass or blur effects, drop shadows, cards, emoji or illustrations.
+## Where the app differs from the mockup
 
-## Layout
+The handoff said to change visuals only, so a few things keep the app's existing behaviour:
 
-- **Lists and 1px dividers, not cards.** A row is a label on the left and a value on the right (`.li`, `.kv`, `.fr`, `.field-row`).
-- **8-pt spacing** (`--s1` 4 … `--s5` 32). Screen padding is 16px.
-- **Section titles**: 13px, uppercase, secondary colour, with an optional right-hand note (`.section-title`).
-- **Header**: large left-aligned title, one line of secondary text under it, and a "‹ Back" link above it when the screen has a parent.
-
-## Type
-
-- System font stack (SF Pro on iPhone).
-- Sizes:
-  - 28–32 for screen titles and big numbers;
-  - 17 for body text and row values;
-  - 13 for secondary text and labels.
-- **Tabular numerals everywhere** (`font-variant-numeric: tabular-nums`) so columns of numbers line up.
-- Units are smaller and secondary: **5.02** km, **4:59** /km.
-- Dates: "Thu 10 Dec" (en-GB, short), never a locale-dependent 12/10/2026. Times: 24-hour "18:30". Durations: "25:10" or "1:02:05".
-
-## Interaction
-
-- **Tap targets ≥ 44×44** (keys, ticks and set cells are 48).
-- **Numbers are typed on the in-app number pad**, never the phone keyboard. It has steppers (±2.5 kg, ±1 rep, ±10 s …) and modes for numbers, durations (hh:mm:ss, typed from the right) and clock times. For bodyweight +kg it adds a **±** key (negative = assisted); the sign of the suggestion is kept while typing and shown ("−15", "Assisted 15 kg").
-- **Choices** use segmented controls (`.seg`) for 2–4 exclusive options and chips (`.chip`) for longer lists.
-- **Delete without confirmation:**
-  - the trash button (grey, red when pressed) or a swipe left;
-  - then an *Undo* toast for 5 s that restores the exact item in its exact place.
-
-  Only "Erase all data" and "Import" (which replaces data) ask first.
-- **Warn, don't block.** Unlikely values (pace, heart rate, partial laps) show an amber note and still save. A save is blocked only when a required field is missing (duration for cardio; reps for a set with a weight).
-- **Bodyweight and timed sets** keep the same table: *+kg* shows "BW" when empty and "−20 / assisted" when negative; timed rows swap *Reps* for *Time* and add a ▶ / ■ stopwatch button (orange while running, the time cell gets an orange outline).
-- **Toggles** in settings rows are native checkboxes in the accent colour; volume is a native range slider.
-- **Bottom sheets** for anything short-lived: number pad, exercise menu, log cardio. They have a grab bar and a title. Their primary button sits at the bottom, where the thumb is.
-- **Icons**: thin line icons (Lucide style, 1.75 stroke), 18–24px, in the text colour. Activity types: dumbbell = gym, footprints = run, waves = swim, flag = golf.
-
-## Charts
-
-- One 2px orange line with 8px dots, a recessive grid and axis labels in faint text. The latest point is labelled.
-- Pace and SWOLF are plotted with **faster / lower at the top**, and the chart says so ("faster is higher").
-- Reps charts use whole-number ticks; hold charts use m:ss ticks.
-- Bars (`.bar-row`): grey track, orange for the current period.
+- **Swipe to delete** deletes straight away with an Undo toast (the mockup's swipe reveals a Delete button first).
+- **Body's ±150 kcal rule** keeps the app's rule (weekly average up or down more than 0.2 kg two weeks running), coloured as the mockup shows.
+- **Progress › Cardio** also keeps a Golf filter and a pace trend chart, and **Progress** keeps the exercise picker (tap the caption above the big number) as well as the All exercises list.
+- **Log cardio** fields still open the number pad when tapped.
+- **The cardio report** opens as a sheet after saving a new activity, as in the mockup. It is still a full page when opened from History.

@@ -93,13 +93,18 @@ let sheetGen = 0; // so a close animation never hides a sheet opened right after
 /**
  * Open a bottom sheet with the given inner HTML.
  * @param {string} html
- * @param {{ onClose?: Function, label?: string }} opts
+ * @param {{ onClose?: Function, label?: string, backdrop?: boolean, tall?: boolean, numpad?: boolean }} opts
+ *   backdrop: false -> no dimming (the number pad: the row being edited stays visible above it)
+ *   tall: the sheet starts 58 px from the top (Log cardio)
+ *   numpad: the page gets room at the bottom so the row being edited can scroll above the pad
  */
-export function openSheet(html, { onClose = null, label = 'Panel' } = {}) {
+export function openSheet(html, { onClose = null, label = 'Panel', backdrop = true, tall = false, numpad = false } = {}) {
   const root = document.getElementById('sheet');
   root.innerHTML = `<div class="sheet-backdrop" data-act="sheet-close"></div>
-    <div class="sheet-panel" role="dialog" aria-modal="true" aria-label="${esc(label)}">
+    <div class="sheet-panel${tall ? ' tall' : ''}" role="dialog" aria-modal="true" aria-label="${esc(label)}">
       <div class="sheet-handle" aria-hidden="true"></div>${html}</div>`;
+  root.classList.toggle('no-backdrop', !backdrop);
+  document.body.classList.toggle('np-open', numpad);
   root.hidden = false;
   sheetGen++;
   sheetClose = onClose;
@@ -115,6 +120,8 @@ export function closeSheet() {
   const root = document.getElementById('sheet');
   if (root.hidden) return;
   root.classList.remove('open');
+  document.body.classList.remove('np-open');
+  document.querySelectorAll('.cell.is-editing').forEach((c) => c.classList.remove('is-editing'));
   const cb = sheetClose;
   sheetClose = null;
   const gen = sheetGen;

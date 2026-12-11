@@ -60,13 +60,19 @@ function blockHTML(doc, b, which) {
 
   const sub = live
     ? [
+      exv.perSide && kind === 'weight_reps' ? 'Per side' : '',
+      exv.group || '',
       kind === 'timed' ? `Hold ${fmtHold(hMin)}–${fmtHold(hMax)}${exv.eachSide ? ' each side' : ''}`
         : `${exv.repMin}–${exv.repMax} reps${kind === 'bodyweight_reps' ? ' · bodyweight' : ''}`,
       `Rest ${fmtRest(restFor(app.state, b.exId))}`,
-      exv.perSide ? `2 × plates + ${fmtNum(exv.bar)} kg bar` : '',
       b.collapsed ? `${done}/${b.sets.length} sets` : '',
     ].filter(Boolean).join(' · ')
     : '';
+  // Per-side lifts: the total of the heaviest set, under the table.
+  const sideKgs = live && exv.perSide && kind === 'weight_reps'
+    ? b.sets.map((x, i) => effective(app.state, b, i).kg).filter((x) => x != null) : [];
+  const sideNote = sideKgs.length
+    ? `<div class="side-note">Heaviest: 2 × ${fmtNum(Math.max(...sideKgs), 2)} kg (≈ ${fmtNum(totalOf(Math.max(...sideKgs), exv))} kg with the ${fmtNum(exv.bar)} kg bar)</div>` : '';
   const kgHead = kind !== 'weight_reps' ? '+kg' : exv.perSide ? 'kg/side' : 'kg';
   const amountHead = kind === 'timed' ? (exv.eachSide ? 'Time/side' : 'Time') : 'Reps';
   const gridCls = `${live ? 'live' : 'edit'}${live && kind === 'timed' ? ' timed' : ''}`;
@@ -90,10 +96,10 @@ function blockHTML(doc, b, which) {
     ${b.collapsed ? '' : `<div class="sets">
       <div class="set-grid ${gridCls} sets-head"><span>Set</span>${live ? '<span>Previous</span>' : ''}<span>${kgHead}</span><span>${amountHead}</span>
         ${live && kind === 'timed' ? `<span class="c" aria-label="Stopwatch">${icon('timer', 16)}</span>` : ''}
-        ${live ? `<span class="c">${icon('check', 16)}</span>` : ''}<span></span></div>
+        ${live ? `<span class="c" aria-label="Done">${icon('check', 16)}</span>` : ''}<span></span></div>
       ${b.sets.map((s, i) => setRowHTML(b, s, i, exv, prev[i], live, kind, doc)).join('')}
-      <button class="btn-text add-set" data-act="add-set" data-b="${b.key}">${icon('plus', 18)}Add set</button>
-    </div>`}
+    </div>${sideNote}
+    <button class="btn-text add-set" data-act="add-set" data-b="${b.key}">${icon('plus', 20)}Add set</button>`}
   </section>`;
 }
 
@@ -101,28 +107,28 @@ function setRowHTML(b, s, i, ex, prev, live, kind, doc) {
   const eff = live ? effective(app.state, b, i)
     : { kg: s.kg, reps: s.reps, sec: s.sec, typedKg: true, typedReps: true, typedSec: true };
   const weighted = kind === 'weight_reps';
-  const kgShown = weighted ? fmtLoadValue(eff.kg, ex) : addedShort(eff.kg ?? 0);
-  const kgSub = weighted ? (ex.perSide && eff.kg != null ? `≈ ${fmtNum(totalOf(eff.kg, ex))} kg` : '') : eff.kg < 0 ? 'assisted' : '';
+  const kgShown = weighted ? (eff.kg == null ? '—' : fmtNum(eff.kg, 2)) : addedShort(eff.kg ?? 0);
+  const kgSub = weighted ? '' : eff.kg < 0 ? 'assisted' : '';
   const prevTxt = !prev ? '–'
     : kind === 'timed' ? fmtHold(prev.t)
       : kind === 'bodyweight_reps' ? `${addedShort(prev.w || 0)} × ${prev.r}`
-        : `${loadOf(prev) ? fmtNum(loadOf(prev), 2) : 'BW'} × ${prev.r}`;
+        : prev.side != null ? `2×${fmtNum(prev.side, 2)} × ${prev.r}` : `${loadOf(prev) ? fmtNum(loadOf(prev), 2) : 'BW'} × ${prev.r}`;
   const noKg = weighted ? s.kg != null : s.kg != null && s.kg !== 0;
   const missing = !live && noKg && (kind === 'timed' ? s.sec == null : s.reps == null);
   const running = live && doc?.stopwatch?.setKey === s.key;
   const kgLabel = weighted ? 'Weight' : 'Added weight';
   const amountCell = kind === 'timed'
     ? `<button class="cell${missing ? ' missing' : ''}${running ? ' running' : ''}" data-act="edit-time" data-b="${b.key}" data-s="${s.key}" aria-label="Time, set ${i + 1}">
-        <span class="v${eff.typedSec || s.done || running ? '' : ' sug'}"${running ? ' data-sw-live' : ''}>${running ? fmtHold(stopwatchSeconds(doc)) : eff.sec ? fmtHold(eff.sec) : '–'}</span></button>`
+        <span class="v${eff.typedSec || s.done || running ? '' : ' sug'}"${running ? ' data-sw-live' : ''}>${running ? fmtHold(stopwatchSeconds(doc)) : eff.sec ? fmtHold(eff.sec) : '—'}</span></button>`
     : `<button class="cell${missing ? ' missing' : ''}" data-act="edit-reps" data-b="${b.key}" data-s="${s.key}" aria-label="Reps, set ${i + 1}">
-        <span class="v${eff.typedReps || s.done ? '' : ' sug'}">${eff.reps ?? '–'}</span></button>`;
+        <span class="v${eff.typedReps || s.done ? '' : ' sug'}">${eff.reps ?? '—'}</span></button>`;
   return `<div class="swipe" data-swipe="set-del" data-b="${b.key}" data-s="${s.key}">
     <div class="swipe-bg">Delete</div>
     <div class="swipe-fg set-grid ${live ? 'live' : 'edit'}${live && kind === 'timed' ? ' timed' : ''} set-row${live && s.done ? ' done' : ''}">
       <span class="set-num">${i + 1}</span>
       ${live ? `<button class="set-prev" data-act="copy-prev" data-b="${b.key}" data-s="${s.key}" ${prev ? '' : 'disabled'} aria-label="Copy previous: ${esc(prevTxt)}">${esc(prevTxt)}</button>` : ''}
       <button class="cell" data-act="edit-kg" data-b="${b.key}" data-s="${s.key}" aria-label="${kgLabel}, set ${i + 1}">
-        <span class="v${eff.typedKg || s.done ? '' : ' sug'}${ex.perSide && weighted ? ' side' : ''}">${esc(kgShown)}</span>${kgSub ? `<span class="t">${kgSub}</span>` : ''}</button>
+        <span class="v${eff.typedKg || s.done ? '' : ' sug'}">${esc(kgShown)}</span>${kgSub ? `<span class="t">${kgSub}</span>` : ''}</button>
       ${amountCell}
       ${live && kind === 'timed' ? `<button class="sw${running ? ' on' : ''}" data-act="sw" data-b="${b.key}" data-s="${s.key}" ${s.done && !running ? 'disabled' : ''}
         aria-pressed="${running}" aria-label="${running ? 'Stop' : 'Start'} stopwatch, set ${i + 1}">${icon(running ? 'stop' : 'play', 20)}</button>` : ''}
@@ -210,14 +216,15 @@ function openKgPad(el) {
   const placeholder = live ? effective(app.state, b, i).kg ?? 0 : b.sets[i - 1]?.kg ?? 0;
   if (kind !== 'weight_reps') return openAddedPad(el, placeholder);
   openNumpad({
-    title: `Set ${i + 1} · ${ex.name}`,
+    title: `${ex.name} · Set ${i + 1}`,
     label: ex.perSide ? `kg per side (bar ${fmtNum(ex.bar)} kg)` : ex.equip === 'dumbbell' ? 'kg per dumbbell' : 'kg',
+    unit: ex.perSide ? 'kg/side' : 'kg',
     value: s.kg, placeholder,
     steps: [-kgStep(ex), kgStep(ex)],
     decimals: true,
     hint: ex.perSide ? (n) => `2 × ${fmtNum(n, 2)} kg ≈ ${fmtNum(totalOf(n, ex))} kg total` : null,
     onCommit: (v) => { if (v !== s.kg) { s.kg = v; if (b.parseIssues) b.parseIssues = []; save(which); rerender(); } },
-    next: { label: 'Reps', run: () => openRepsPad(el) },
+    next: { label: 'Reps', run: () => actions['edit-reps'](el) },
   });
 }
 
@@ -226,15 +233,16 @@ function openRepsPad(el) {
   const placeholder = live ? effective(app.state, b, i).reps ?? ex.repMin : b.sets[i - 1]?.reps ?? ex.repMin ?? 8;
   const nextSet = b.sets[i + 1];
   openNumpad({
-    title: `Set ${i + 1} · ${ex.name}`,
-    label: `reps (target ${ex.repMin}–${ex.repMax})`,
+    title: `${ex.name} · Set ${i + 1}`,
+    label: `Target ${ex.repMin}–${ex.repMax} reps`,
+    unit: 'reps',
     value: s.reps, placeholder,
     steps: [-1, 1],
     decimals: false,
     onCommit: (v) => { if (v !== s.reps) { s.reps = v == null ? null : Math.round(v); if (b.parseIssues) b.parseIssues = []; save(which); rerender(); } },
     next: live
-      ? (s.done ? null : { label: 'Complete set', run: () => { closeSheet(); actions.tick(document.querySelector(`.tick[data-s="${s.key}"]`)); } })
-      : (nextSet ? { label: 'Next set', run: () => openKgPad(document.querySelector(`.cell[data-act="edit-kg"][data-s="${nextSet.key}"]`)) } : null),
+      ? (s.done ? null : { label: 'Complete set', primary: 'Complete set', run: () => { closeSheet(); actions.tick(document.querySelector(`.tick[data-s="${s.key}"]`)); } })
+      : (nextSet ? { label: 'Next set', primary: 'Next set', run: () => actions['edit-kg'](document.querySelector(`.cell[data-act="edit-kg"][data-s="${nextSet.key}"]`)) } : null),
   });
 }
 
@@ -243,15 +251,16 @@ function openAddedPad(el, placeholder) {
   const { b, s, i, ex, which, kind } = find(el);
   const bw = kind === 'bodyweight_reps';
   openNumpad({
-    title: `Set ${i + 1} · ${ex.name}`,
+    title: `${ex.name} · Set ${i + 1}`,
     label: bw ? 'Added kg (belt) · ± for assisted' : 'Added kg (vest, plate)',
+    unit: 'kg',
     value: s.kg, placeholder,
     steps: [-2.5, 2.5],
     decimals: true,
     allowNegative: bw,
     hint: (n) => (n ? fmtAdded(n) : 'Bodyweight only'),
     onCommit: (v) => { if (v !== s.kg) { s.kg = v; if (b.parseIssues) b.parseIssues = []; save(which); rerender(); } },
-    next: kind === 'timed' ? { label: 'Time', run: () => openTimePad(el) } : { label: 'Reps', run: () => openRepsPad(el) },
+    next: kind === 'timed' ? { label: 'Time', run: () => actions['edit-time'](el) } : { label: 'Reps', run: () => actions['edit-reps'](el) },
   });
 }
 
@@ -262,24 +271,40 @@ function openTimePad(el) {
   const placeholder = live ? effective(app.state, b, i).sec ?? lo : b.sets[i - 1]?.sec ?? lo;
   const nextSet = b.sets[i + 1];
   openNumpad({
-    title: `Set ${i + 1} · ${ex.name}`,
-    label: `time${ex.eachSide ? ' per side' : ''}, m:ss (target ${fmtHold(lo)}–${fmtHold(hi)})`,
+    title: `${ex.name} · Set ${i + 1}`,
+    label: `Time${ex.eachSide ? ' per side' : ''}, m:ss · target ${fmtHold(lo)}–${fmtHold(hi)}`,
     mode: 'duration',
     value: s.sec, placeholder,
     steps: [-10, -5, 5, 10],
     onCommit: (v) => { if (v !== s.sec) { s.sec = v; if (b.parseIssues) b.parseIssues = []; save(which); rerender(); } },
     next: live
-      ? (s.done ? null : { label: 'Complete set', run: () => { closeSheet(); actions.tick(document.querySelector(`.tick[data-s="${s.key}"]`)); } })
-      : (nextSet ? { label: 'Next set', run: () => openKgPad(document.querySelector(`.cell[data-act="edit-kg"][data-s="${nextSet.key}"]`)) } : null),
+      ? (s.done ? null : { label: 'Complete set', primary: 'Complete set', run: () => { closeSheet(); actions.tick(document.querySelector(`.tick[data-s="${s.key}"]`)); } })
+      : (nextSet ? { label: 'Next set', primary: 'Next set', run: () => actions['edit-kg'](document.querySelector(`.cell[data-act="edit-kg"][data-s="${nextSet.key}"]`)) } : null),
   });
 }
 
-actions['edit-kg'] = openKgPad;
-actions['edit-reps'] = openRepsPad;
+/** Focus ring on the cell the pad is editing; scroll it above the pad. */
+function markEditing(act, setKey) {
+  requestAnimationFrame(() => {
+    const cell = document.querySelector(`.cell[data-act="${act}"][data-s="${setKey}"]`);
+    if (!cell) return;
+    document.querySelectorAll('.cell.is-editing').forEach((c) => c.classList.remove('is-editing'));
+    cell.classList.add('is-editing');
+    const panel = document.querySelector('#sheet .sheet-panel');
+    const top = panel ? panel.getBoundingClientRect().top : innerHeight;
+    const r = cell.getBoundingClientRect();
+    if (r.bottom > top - 16) scrollBy({ top: r.bottom - top + 24, behavior: 'smooth' });
+  });
+}
+const withMark = (act, open) => (el, ...rest) => { open(el, ...rest); const { s } = find(el); if (s) markEditing(act, s.key); };
+
+actions['edit-kg'] = withMark('edit-kg', openKgPad);
+actions['edit-reps'] = withMark('edit-reps', openRepsPad);
 actions['edit-time'] = (el) => {
   const { doc, s } = find(el);
   if (doc?.stopwatch?.setKey === s.key) return actions.sw(el); // tapping the running time stops it
   openTimePad(el);
+  markEditing('edit-time', s.key);
 };
 
 /** Start / stop the stopwatch of a timed set. Stopping fills the time; ✓ completes the set. */
@@ -351,17 +376,21 @@ actions['ex-menu'] = (el) => {
   const rest = restFor(app.state, b.exId);
   const idx = doc.exercises.indexOf(b);
   const d = `data-doc="${which}" data-b="${b.key}"`;
+  // The common rest lengths; an exercise's own other value (e.g. 0:45) is added so it stays visible.
+  const rests = [...new Set([60, 90, 120, 180, rest])].sort((x, y) => x - y);
+  const row = (cls, attrs, ic, title, sub = '') => `<button class="li${cls}" ${attrs}><span class="li-icon">${icon(ic, 24)}</span>
+    <div class="li-main"><div class="li-title">${title}</div>${sub ? `<div class="li-sub">${sub}</div>` : ''}</div></button>`;
   openSheet(`<div class="sheet-title">${esc(ex.name)}</div>
-    ${real ? `<div class="label">Rest timer length</div>
-    <div class="chips">${[0, 30, 45, 60, 90, 120, 150, 180, 240].map((sec) => `<button class="chip${sec === rest ? ' on' : ''}" data-act="ex-rest" ${d} data-sec="${sec}">${fmtRest(sec)}</button>`).join('')}</div>` : ''}
+    ${real ? `<div class="section-title" style="margin-top:0">Rest timer</div>
+    <div class="seg" role="radiogroup" aria-label="Rest timer" style="margin-top:0">${rests.map((sec) => `<button class="${sec === rest ? 'on' : ''}" role="radio" aria-checked="${sec === rest}" data-act="ex-rest" ${d} data-sec="${sec}">${fmtRest(sec)}</button>`).join('')}</div>` : ''}
     <div class="list" style="margin-top:16px">
-      <button class="li${idx === 0 ? ' disabled' : ''}" data-act="ex-move" ${d} data-d="-1"><div class="li-main"><div class="li-title">Move up</div></div></button>
-      <button class="li${idx === doc.exercises.length - 1 ? ' disabled' : ''}" data-act="ex-move" ${d} data-d="1"><div class="li-main"><div class="li-title">Move down</div></div></button>
-      ${live ? '' : `<button class="li" data-act="ex-fix" ${d}><div class="li-main"><div class="li-title">Change exercise</div></div></button>`}
-      ${real ? `<a class="li" href="#exercise/${real.id}" data-act="sheet-nav"><div class="li-main"><div class="li-title">Exercise settings</div>
-        <div class="li-sub">${esc(exerciseSummary(real))}</div></div></a>` : ''}
-      <button class="li" data-act="ex-remove" ${d}><div class="li-main"><div class="li-title down">Remove exercise</div></div></button>
-    </div>`, { label: `${ex.name} options` });
+      ${row(idx === 0 ? ' disabled' : '', `data-act="ex-move" ${d} data-d="-1"`, 'arrowUp', 'Move up')}
+      ${row(idx === doc.exercises.length - 1 ? ' disabled' : '', `data-act="ex-move" ${d} data-d="1"`, 'arrowDown', 'Move down')}
+      ${live ? '' : row('', `data-act="ex-fix" ${d}`, 'repeat', 'Change exercise')}
+      ${real ? `<a class="li" href="#exercise/${real.id}" data-act="sheet-nav"><span class="li-icon">${icon('sliders', 24)}</span>
+        <div class="li-main"><div class="li-title">Exercise settings</div><div class="li-sub">${esc(exerciseSummary(real))}</div></div></a>` : ''}
+    </div>
+    <div class="list" style="margin-top:12px">${row(' danger', `data-act="ex-remove" ${d}`, 'trash', 'Remove exercise')}</div>`, { label: `${ex.name} options` });
 };
 
 actions['sheet-nav'] = (el) => { closeSheet(); go(el.getAttribute('href')); };

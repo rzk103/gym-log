@@ -8,7 +8,7 @@ import {
   entryStats, fmtEntrySets, bestSet, historyBefore, findPRs, progressionAdvice,
   compareVolume, setsPerGroup, weeklyCheck, bodyweightAnalysis, bodyWeightOn, fmtHold,
 } from './stats.js';
-import { fmtDate, fmtNum } from './util.js';
+import { fmtDate, fmtNum, fmtInt } from './util.js';
 
 /**
  * Build the report data for a session.
@@ -114,4 +114,28 @@ export function reportText(report, state) {
 /** True while the report's week is not over yet (weekly targets are "so far"). */
 export function weekInProgress(weekly, today) {
   return today >= weekly.from && today <= weekly.to;
+}
+
+/**
+ * A short name for a gym session from its muscle groups, most sets first: "Back & Legs",
+ * "Chest & Triceps +1". Sessions have no names of their own.
+ */
+export function sessionTitle(state, session) {
+  const n = new Map();
+  for (const e of session.entries) {
+    const g = state.exercises.find((x) => x.id === e.exId)?.group;
+    if (g) n.set(g, (n.get(g) || 0) + e.sets.length);
+  }
+  const gs = [...n].sort((a, b) => b[1] - a[1]).map(([g]) => g);
+  if (!gs.length) return 'Workout';
+  return gs.slice(0, 2).join(' & ') + (gs.length > 2 ? ` +${gs.length - 2}` : '');
+}
+
+/** One line for lists: "52 min · 14 sets · 5,960 kg" (or time under tension for holds only). */
+export function sessionSummary(report) {
+  return [
+    report.durationMin ? `${report.durationMin} min` : null,
+    `${report.totalSets} set${report.totalSets === 1 ? '' : 's'}`,
+    report.totalVolume ? `${fmtInt(report.totalVolume)} kg` : report.totalTut ? `${fmtHold(report.totalTut)} under tension` : null,
+  ].filter(Boolean).join(' · ');
 }

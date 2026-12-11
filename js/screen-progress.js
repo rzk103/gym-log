@@ -1,15 +1,14 @@
 /**
- * Progress: per-exercise chart (top set + estimated 1RM) and session list.
+ * Progress › Strength: one exercise's headline number, chart, records and recent sessions, then all exercises.
  */
 
 import { app, actions, rerender, exById } from './core.js';
-import { icon } from './icons.js';
 import { head, openExercisePicker } from './ui.js';
-import { lineChart, CHART_ACCENT, CHART_GREY } from './chart.js';
-import { exerciseHistory, entryStats, sortedSessions, bestSet, fmtSetShort, fmtHold, bodyWeightOn } from './stats.js';
+import { lineChart, CHART_INK, CHART_MUTE } from './chart.js';
+import { exerciseHistory, entryStats, sortedSessions, bestSet, fmtSetShort, fmtHold, bodyWeightOn, setLoad } from './stats.js';
 import { kindOf } from './library.js';
 import { renderCardioProgress } from './progress-cardio.js';
-import { fmtDate, fmtNum, esc } from './util.js';
+import { fmtDate, fmtNum, esc, today, addDays } from './util.js';
 
 const trainedIds = () => app.state.exercises.filter((e) => exerciseHistory(app.state, e.id).length).map((e) => e.id);
 
@@ -17,6 +16,59 @@ const VIEWS = { strength: 'Strength', cardio: 'Cardio' };
 const viewSeg = (view) => `<div class="seg" role="radiogroup" aria-label="Progress view">${Object.entries(VIEWS).map(([k, l]) =>
   `<button class="${k === view ? 'on' : ''}" role="radio" aria-checked="${k === view}" data-act="progress-view" data-v="${k}">${l}</button>`).join('')}</div>`;
 actions['progress-view'] = (el) => { app.ui.progressView = el.dataset.v; rerender(); };
+
+const fix1 = (v) => (Math.round(v * 10) / 10).toFixed(1);
+const RANGES = { '3M': 91, '6M': 182, '1Y': 365 };
+
+/** What we track per exercise type: the headline number, how to show it, and the records. */
+function metricOf(ex) {
+  const kind = kindOf(ex);
+  if (kind === 'timed') return { kind, cap: 'Longest hold', key: 'bestHold', unit: '', fmt: fmtHold, chartFmt: fmtHold, time: true, step: (d) => fmtHold(Math.abs(d)) };
+  if (kind === 'bodyweight_reps') return { kind, cap: 'Best reps', key: 'bestReps', unit: 'reps', fmt: (v) => String(v), chartFmt: (v) => fmtNum(v, 0), integer: true, step: (d) => String(Math.abs(d)) };
+  return { kind, cap: 'Estimated 1RM', key: 'bestE1rm', unit: 'kg', fmt: (v) => fix1(v), chartFmt: (v) => fmtNum(v), step: (d) => fix1(Math.abs(d)) };
+}
+
+function pointsOf(ex) {
+  return exerciseHistory(app.state, ex.id).map((h) => ({
+    date: h.session.date, id: h.session.id, entry: h.entry, best: bestSet(h.entry, ex),
+    ...entryStats(h.entry, ex, bodyWeightOn(app.state, h.session.date)),
+  }));
+}
+
+/** One point per day (two sessions on one day would draw a vertical jump): keep the day's best. */
+function perDay(pts, key, better = Math.max) {
+  const days = new Map();
+  for (const p of pts) days.set(p.date, days.has(p.date) ? better(days.get(p.date), p[key]) : p[key]);
+  return [...days].map(([x, y]) => ({ x, y }));
+}
+
+const deltaSpan = (d, m) => (d == null ? '' : Math.abs(d) < 1e-9
+  ? '<span class="delta same">= 0</span>'
+  : `<span class="delta ${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'} ${esc(m.step(d))}</span>`);
+
+/** 64 × 24 sparkline (no axes), ink stroke. */
+function sparkline(values) {
+  if (values.length < 2) return '<svg class="spark" viewBox="0 0 64 24" aria-hidden="true"></svg>';
+  const lo = Math.min(...values), hi = Math.max(...values), span = hi - lo || 1;
+  const pts = values.map((v, i) => `${(i / (values.length - 1)) * 62 + 1},${22 - ((v - lo) / span) * 20}`).join(' ');
+  return `<svg class="spark" viewBox="0 0 64 24" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+}
+
+function allExercisesHTML(ids, selected) {
+  const since = addDays(today(), -91);
+  const rows = ids.map((id) => {
+    const ex = exById(id), m = metricOf(ex), pts = pointsOf(ex);
+    const last = pts[pts.length - 1], prev = pts[pts.length - 2];
+    return { ex, m, last, prev, spark: pts.filter((p) => p.date >= since).map((p) => p[m.key]) };
+  }).sort((a, b) => (a.last.date < b.last.date ? 1 : a.last.date > b.last.date ? -1 : 0));
+  return `<div class="section-title">All exercises</div>
+    <div class="list">${rows.map(({ ex, m, last, prev, spark }) => `
+      <button class="li ex-row${ex.id === selected ? ' sel' : ''}" data-act="progress-select" data-id="${ex.id}">
+        <div class="li-main"><div class="li-title">${esc(ex.name)}</div><div class="li-sub">${esc(ex.group || '')}</div></div>
+        ${sparkline(spark)}
+        <span class="ex-val"><span class="v">${esc(m.fmt(last[m.key]))}</span>${deltaSpan(prev ? last[m.key] - prev[m.key] : null, m)}</span>
+      </button>`).join('')}</div>`;
+}
 
 export function renderProgress() {
   const view = app.ui.progressView === 'cardio' ? 'cardio' : 'strength';
@@ -31,110 +83,70 @@ export function renderProgress() {
     const last = sortedSessions(app.state).pop();
     app.ui.progressEx = last.entries.find((e) => ids.includes(e.exId))?.exId || ids[0];
   }
+  const range = RANGES[app.ui.progressRange] ? app.ui.progressRange : '6M';
   const ex = exById(app.ui.progressEx);
-  const hist = exerciseHistory(app.state, ex.id);
-  const kind = kindOf(ex);
-  if (kind !== 'weight_reps') return renderTypedProgress($app, view, ex, hist, kind);
-  const pts = hist.map((h) => ({ date: h.session.date, id: h.session.id, ...entryStats(h.entry, ex), best: bestSet(h.entry, ex) }));
-  const best = pts.reduce((a, p) => (p.bestE1rm > a.bestE1rm ? p : a), pts[0]);
-  const heaviest = pts.reduce((a, p) => (p.topLoad > a.topLoad ? p : a), pts[0]);
-  const first = pts[0], last = pts[pts.length - 1];
-  const change = pts.length > 1 && first.bestE1rm ? ((last.bestE1rm - first.bestE1rm) / first.bestE1rm) * 100 : null;
+  const m = metricOf(ex);
+  const pts = pointsOf(ex);
+  const since = addDays(today(), -RANGES[range]);
+  const shown = pts.filter((p) => p.date >= since);
+  const last = pts[pts.length - 1];
+  const base = shown.length > 1 ? shown[0] : null;
+  const change = base ? last[m.key] - base[m.key] : null;
+  const badge = change == null ? ''
+    : Math.abs(change) < 1e-9 ? `<span class="badge neutral">= same as ${fmtDate(base.date)}</span>`
+      : `<span class="badge ${change > 0 ? 'better' : 'worse'}">${change > 0 ? '▲' : '▼'} ${esc(m.step(change))}${m.unit && m.kind !== 'timed' ? ` ${m.unit}` : ''} since ${fmtDate(base.date).replace(/^\w+ /, '')}</span>`;
+
+  // Records
+  const by = (key) => pts.reduce((a, p) => (p[key] > a[key] ? p : a), pts[0]);
+  let records;
+  if (m.kind === 'weight_reps') {
+    const h = by('topLoad'), b = by('bestE1rm');
+    const heavySet = h.entry.sets.reduce((a, x) => (setLoad(x, ex) > setLoad(a, ex) ? x : a), h.entry.sets[0]);
+    records = [['Heaviest set', fmtSetShort(heavySet, ex).replace(/^([\d.,]+) ×/, '$1 kg ×'), h.date], ['Best estimated 1RM', `${fix1(b.bestE1rm)} kg`, b.date]];
+  } else if (m.kind === 'bodyweight_reps') {
+    const r = by('bestReps'), w = by('topLoad');
+    records = [['Most reps', fmtSetShort(r.best, ex), r.date]];
+    if (w.topLoad !== 0) records.push([w.topLoad > 0 ? 'Most added weight' : 'Least assistance', `${fmtNum(Math.abs(w.topLoad))} kg`, w.date]);
+  } else {
+    const hl = by('bestHold'), t = by('tut');
+    records = [['Longest hold', fmtHold(hl.bestHold) + (ex.eachSide ? ' /side' : ''), hl.date], ['Most under tension', fmtHold(t.tut), t.date]];
+  }
+  const anyAdded = m.kind === 'bodyweight_reps' && pts.some((p) => p.topLoad !== 0);
 
   $app.innerHTML = `${head({ title: 'Progress' })}${viewSeg(view)}
-    <button class="picker-btn" data-act="progress-pick" aria-label="Choose exercise">
-      <span>${esc(ex.name)}</span><span class="faint">${icon('chevronDown', 22)}</span></button>
-    <div class="kpis">
-      <div><div class="big">${fmtNum(best.bestE1rm)}<small>kg</small></div><div class="small muted">Best est. 1RM · ${fmtDate(best.date)}</div></div>
-      <div><div class="big">${fmtNum(heaviest.topLoad)}<small>kg</small></div><div class="small muted">Heaviest set${ex.perSide ? ' (total)' : ''}</div></div>
-    </div>
-    <div class="small muted">${pts.length} session${pts.length === 1 ? '' : 's'}${change != null ? ` · est. 1RM <span class="${change > 0 ? 'up' : change < 0 ? 'down' : 'same'}">${change > 0 ? '▲' : change < 0 ? '▼' : '='} ${fmtNum(Math.abs(change), 0)} %</span> since ${fmtDate(first.date)}` : ''}</div>
-    <div class="chart" id="chart"></div>
-    <div class="section-title">Sessions</div>
-    <div class="list">${[...pts].reverse().map((p) => `
-      <a class="li" href="#report/${p.id}"><div class="li-main"><div class="li-title">${fmtDate(p.date)}</div>
-        <div class="li-sub">Best ${esc(fmtSetShort(p.best, ex))} · ${p.sets} sets · ${Math.round(p.volume)} kg</div></div>
-        <span class="li-end">${fmtNum(p.bestE1rm)}<span class="small faint">e1RM</span></span></a>`).join('')}</div>`;
+    <button class="hero-cap t-caption cap-btn" data-act="progress-pick" aria-label="Choose exercise">${m.cap} · ${esc(ex.name)}</button>
+    <div class="hero"><span class="big">${esc(m.fmt(last[m.key]))}</span>${m.unit ? `<span class="unit">${m.unit}</span>` : ''}</div>
+    ${badge ? `<div class="hero-badge">${badge}</div>` : ''}
+    <div class="filter-row plain" role="radiogroup" aria-label="Range">${Object.keys(RANGES).map((k) =>
+      `<button class="${k === range ? 'on' : ''}" role="radio" aria-checked="${k === range}" data-act="progress-range" data-v="${k}">${k}</button>`).join('')}</div>
+    <div class="chart-box" id="chart"></div>
+    ${anyAdded ? `<div class="section-title">Added weight<span class="count">kg · below 0 = assisted</span></div><div class="chart-box" id="chart-kg"></div>` : ''}
+    <div class="section-title">Records</div>
+    <div class="list">${records.map(([k, v, d]) => `<div class="li rec-row"><div class="li-main"><div class="li-title t-body">${k}</div></div>
+      <span class="rec-v"><span class="v">${esc(v)}</span><span class="t-footnote">${fmtDate(d)}</span></span></div>`).join('')}</div>
+    <div class="section-title">Recent sessions</div>
+    <div class="list">${pts.slice(-4).reverse().map((p) => {
+      const i = pts.indexOf(p), prev = pts[i - 1];
+      return `<a class="li recent-row" href="#report/${p.id}"><span class="r-date">${fmtDate(p.date)}</span><span class="r-top">${esc(fmtSetShort(p.best, ex))}</span>
+        <span class="r-v">${esc(m.fmt(p[m.key]))}</span>${deltaSpan(prev ? p[m.key] - prev[m.key] : null, m) || '<span class="delta same">–</span>'}</a>`;
+    }).join('')}</div>
+    ${allExercisesHTML(ids, ex.id)}`;
 
-  // Two sessions on one day would draw a vertical jump: keep the day's best.
-  const days = new Map();
-  for (const p of pts) {
-    const d = days.get(p.date);
-    days.set(p.date, d ? { topLoad: Math.max(d.topLoad, p.topLoad), e1rm: Math.max(d.e1rm, p.bestE1rm) } : { topLoad: p.topLoad, e1rm: p.bestE1rm });
-  }
-  const daily = [...days].map(([date, d]) => ({ date, ...d }));
-  lineChart(document.getElementById('chart'), {
-    series: [
-      { name: 'Heaviest set', color: CHART_ACCENT, points: daily.map((p) => ({ x: p.date, y: p.topLoad })) },
-      { name: 'Est. 1RM', color: CHART_GREY, dash: true, dotRadius: 3, points: daily.map((p) => ({ x: p.date, y: Math.round(p.e1rm * 10) / 10 })) },
-    ],
-  });
-}
-
-const pickerBtn = (ex) => `<button class="picker-btn" data-act="progress-pick" aria-label="Choose exercise">
-  <span>${esc(ex.name)}</span><span class="faint">${icon('chevronDown', 22)}</span></button>`;
-
-/** One point per day (two sessions on one day would draw a vertical jump): keep the day's best. */
-function perDay(pts, key, better = Math.max) {
-  const days = new Map();
-  for (const p of pts) days.set(p.date, days.has(p.date) ? better(days.get(p.date), p[key]) : p[key]);
-  return [...days].map(([x, y]) => ({ x, y }));
-}
-
-/**
- * Bodyweight × reps: best reps per session (+ added weight when any was used).
- * Timed: best hold per session.
- */
-function renderTypedProgress($app, view, ex, hist, kind) {
-  const pts = hist.map((h) => ({
-    date: h.session.date, id: h.session.id, best: bestSet(h.entry, ex),
-    ...entryStats(h.entry, ex, bodyWeightOn(app.state, h.session.date)),
-  }));
-  const first = pts[0], last = pts[pts.length - 1];
-  const list = (fmtEnd) => `<div class="section-title">Sessions</div>
-    <div class="list">${[...pts].reverse().map((p) => `
-      <a class="li" href="#report/${p.id}"><div class="li-main"><div class="li-title">${fmtDate(p.date)}</div>
-        <div class="li-sub">Best ${esc(fmtSetShort(p.best, ex))} · ${p.sets} sets${kind === 'timed' ? ` · ${fmtHold(p.tut)} under tension` : ` · ${p.reps} reps`}</div></div>
-        <span class="li-end">${fmtEnd(p)}</span></a>`).join('')}</div>`;
-
-  if (kind === 'timed') {
-    const best = pts.reduce((a, p) => (p.bestHold > a.bestHold ? p : a), pts[0]);
-    const change = pts.length > 1 ? last.bestHold - first.bestHold : null;
-    $app.innerHTML = `${head({ title: 'Progress' })}${viewSeg(view)}${pickerBtn(ex)}
-      <div class="kpis">
-        <div><div class="big">${fmtHold(best.bestHold)}</div><div class="small muted">Longest hold${ex.eachSide ? ' per side' : ''} · ${fmtDate(best.date)}</div></div>
-        <div><div class="big">${fmtHold(last.tut)}</div><div class="small muted">Under tension last time</div></div>
-      </div>
-      <div class="small muted">${pts.length} session${pts.length === 1 ? '' : 's'}${change ? ` · best hold <span class="${change > 0 ? 'up' : 'down'}">${change > 0 ? '▲' : '▼'} ${fmtHold(Math.abs(change))}</span> since ${fmtDate(first.date)}` : ''}</div>
-      <div class="section-title">Best hold<span class="count">m:ss${ex.eachSide ? ' per side' : ''}</span></div>
-      <div class="chart" id="chart"></div>
-      ${list((p) => fmtHold(p.bestHold))}`;
-    lineChart(document.getElementById('chart'), { series: [{ name: 'Best hold', color: CHART_ACCENT, points: perDay(pts, 'bestHold') }], unit: '', time: true, format: fmtHold });
-    return;
-  }
-
-  const best = pts.reduce((a, p) => (p.bestReps > a.bestReps ? p : a), pts[0]);
-  const heaviest = pts.reduce((a, p) => (p.topLoad > a.topLoad ? p : a), pts[0]);
-  const anyAdded = pts.some((p) => p.topLoad !== 0);
-  $app.innerHTML = `${head({ title: 'Progress' })}${viewSeg(view)}${pickerBtn(ex)}
-    <div class="kpis">
-      <div><div class="big">${best.bestReps}<small>reps</small></div><div class="small muted">Most reps · ${fmtDate(best.date)}</div></div>
-      <div><div class="big">${heaviest.topLoad > 0 ? `+${fmtNum(heaviest.topLoad)}<small>kg</small>` : heaviest.topLoad < 0 ? `${fmtNum(-heaviest.topLoad)}<small>kg</small>` : 'BW'}</div>
-        <div class="small muted">${heaviest.topLoad > 0 ? 'Most added weight' : heaviest.topLoad < 0 ? 'Least assistance' : 'Bodyweight only'}</div></div>
-    </div>
-    <div class="section-title">Best reps<span class="count">most reps in one set</span></div>
-    <div class="chart" id="chart"></div>
-    ${anyAdded ? `<div class="section-title">Added weight<span class="count">kg · below 0 = assisted</span></div>
-    <div class="chart" id="chart-kg"></div>` : ''}
-    ${list((p) => `${p.bestReps}<span class="small faint">reps</span>`)}`;
-  lineChart(document.getElementById('chart'), { series: [{ name: 'Best reps', color: CHART_ACCENT, points: perDay(pts, 'bestReps') }], unit: 'reps', integer: true, format: (v) => fmtNum(v, 0) });
+  const chartEl = document.getElementById('chart');
+  if (!shown.length) { chartEl.innerHTML = `<p class="muted small">No sessions in the last ${range}.</p>`; return; }
+  const series = [{ name: m.cap, color: CHART_INK, points: perDay(shown, m.key).map((p) => ({ x: p.x, y: m.kind === 'weight_reps' ? Math.round(p.y * 10) / 10 : p.y })) }];
+  if (m.kind === 'weight_reps') series.push({ name: 'Heaviest set', color: CHART_MUTE, line: false, points: perDay(shown, 'topLoad') });
+  lineChart(chartEl, { series, unit: m.unit, format: m.chartFmt, time: !!m.time, integer: !!m.integer });
   if (anyAdded) {
     lineChart(document.getElementById('chart-kg'), {
-      series: [{ name: 'Added weight', color: CHART_ACCENT, points: perDay(pts, 'topLoad') }], unit: 'kg',
+      series: [{ name: 'Added weight', color: CHART_INK, points: perDay(shown, 'topLoad') }], unit: 'kg',
       format: (v) => (v > 0 ? `+${fmtNum(v)}` : fmtNum(v)),
     });
   }
 }
+
+actions['progress-range'] = (el) => { app.ui.progressRange = el.dataset.v; rerender(); };
+actions['progress-select'] = (el) => { app.ui.progressEx = el.dataset.id; rerender(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
 
 actions['progress-pick'] = () => openExercisePicker({
   title: 'Exercise',

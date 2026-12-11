@@ -19,7 +19,8 @@ A record of everything built in this project, from the first version to exercise
 | 5 | — | **Question answered:** a friend who opens the link cannot see your data. It is stored only on your phone. |
 | 6 | `68d4dd1` | **Cardio + set deletion + clean JSON export.** Running, swimming and golf; delete sets everywhere; export file for an AI coach. Data upgraded to storage version 3. |
 | 7 | `37146d8` | This summary file. |
-| 8 | (next) | **Exercise types + rest timer sounds.** Bodyweight × reps (BW, +kg, assisted) and timed holds (stopwatch on the row), with their own parser rules, PRs, advice, volume / time under tension and charts. Six built-in end-of-rest sounds or your own file, volume, vibrate, 10 s warning, default rest per exercise type. Data upgraded to storage version 4. See the README sections *Exercise types* and *Rest timer sound*. |
+| 8 | `ea39e35` | **Exercise types + rest timer sounds.** Bodyweight × reps (BW, +kg, assisted) and timed holds (stopwatch on the row), with their own parser rules, PRs, advice, volume / time under tension and charts. Six built-in end-of-rest sounds or your own file, volume, vibrate, 10 s warning, default rest per exercise type. Data upgraded to storage version 4. See the README sections *Exercise types* and *Rest timer sound*. |
+| 9 | (next) | **New look from the design handoff.** Every screen moved onto the handoff's tokens and components (`design/`): new colours, grouped lists, line icons, the rest timer as a pill above the tab bar, the number pad without a backdrop, History with week groups and badges, Progress with a big number, records, recent sessions and an All exercises list with sparklines, Progress › Cardio with an average-pace hero and weekly bars, Body with the calorie-rule row and a Log weigh-in bar. Data, storage keys and the export file are unchanged. |
 
 ---
 
@@ -176,7 +177,8 @@ How to use it: send the JSON together with your Huawei Health screenshots. The c
 ## 9. Files
 
 ```
-DESIGN.md              design rules
+DESIGN.md              design rules (short)
+design/                design handoff: spec, tokens, components, mockup, screenshots
 README.md              full user + developer guide
 index.html             app shell (tabs, rest timer bar, toasts, sheets)
 sw.js                  offline cache (one copy per version)
