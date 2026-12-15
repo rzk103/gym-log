@@ -1,6 +1,6 @@
 # Gym Log
 
-A mobile-first web app (PWA) to log gym workouts and cardio (running, swimming, golf), get a session report, track progress and body weight, and export everything as one clean JSON file for an AI coach.
+A mobile-first web app (PWA) to log gym workouts and cardio (running, swimming, golf), follow ready-made or your own training programs, get a session report, track progress and body weight, and export everything as one clean JSON file for an AI coach.
 Plain HTML + CSS + JavaScript: no backend, no build step, no dependencies. It works offline and installs on your phone's home screen.
 
 ## Look
@@ -11,7 +11,8 @@ The app follows the design handoff in `design/` (spec, tokens, components, click
 
 Four tabs: **Train · History · Progress · Body**. Settings and the exercise library open from the icon at the top of Train.
 
-- **Train**: tap *Start workout*, add exercises from the picker, then log each set in a *Set · Previous · kg · Reps · ✓* table.
+- **Train**: tap *Start workout* (or pick one of your templates: *Start workout → From template*), add exercises from the picker, then log each set in a *Set · Previous · kg · Reps · ✓* table.
+  - A **bar pinned to the top** while you scroll shows the date, the workout timer and *sets done / total*, with a thin progress line under it. The timer is worked out from the start time, so it stays right after the phone sleeps.
   - The kg and reps start at last session's numbers. Tap *Previous* to copy that set in.
   - Tap a kg or reps cell to open the number pad, which has ±2.5 and ±1 steppers. *Next* moves from kg to reps, then completes the set.
   - Tick a set and a rest timer appears above the tab bar: 2 min for heavy compounds, 1 min for isolation and timed holds by default (Settings → Rest timer), or the exercise's own rest from its ⋯ menu. Tap the timer for +15 s, or *Skip*. When time is up it plays the sound you chose and vibrates (Android).
@@ -23,13 +24,14 @@ Four tabs: **Train · History · Progress · Body**. Settings and the exercise l
   - *Finish* saves the ticked sets and opens the report.
 - **Paste from notes**: paste your Notes-app session and tap *Preview*. It shows the same set table as a live workout, so you can type, add, delete and move sets and exercises. Exercises it couldn't fully read are amber, with what to fix. Tap the name to choose or create the exercise, then *Save*.
 - **Log cardio** (next to *Start workout*): see [Cardio](#cardio) below.
+- **Programs** (row under *Log cardio*): ready-made plans, your own programs and workout templates. See [Programs](#programs) below.
 - **Repeat last session**: starts a workout with the same exercises and set counts.
 - **Session report**:
   - header with duration, sets, volume and PRs;
   - one row per exercise: best set, ▲ / ▼ / = vs last time, PR badge, and short advice (*Add 2.5 kg*, *Add reps*, *Drop 10 %*); tap a row for details;
   - this week so far: training days, hard sets per muscle group against an 8–12 target, and a legs warning;
   - **Copy report** for your AI coach.
-- **History**: gym sessions and cardio in one timeline, grouped by week, newest first, each with a type icon. Filter *All · Gym · Run · Swim · Golf*. Tap one for its report, with *Edit* and *Delete* at the bottom. Swipe left to delete. Editing a saved workout (same table as above) updates its report, PRs and charts.
+- **History**: gym sessions and cardio in one timeline, grouped by week, newest first, each with a type icon. Filter *All · Gym · Mobility · Run · Swim · Golf*. Tap one for its report, with *Edit* and *Delete* at the bottom. Swipe left to delete. Editing a saved workout (same table as above) updates its report, PRs and charts.
 - **Progress**: *Strength* shows, per exercise, the heaviest set and estimated 1RM (Epley) over time. *Cardio* shows this week's summary, then for runs: pace, distance, avg heart rate and km per week; for swims: pace /100 m, distance and SWOLF.
 - **Body**: morning weigh-in, 7-day average vs last week, the ±150 kcal rule and a warning when the scale repeats the same reading.
 - **Settings**: exercise library (type, rep range or target hold, bar weight, equipment, rest time, other names), **Rest timer**, weight steps, profile, and **Data**: *Export* (`gym-log-YYYY-MM-DD.json`), *Import*, *Copy from before the update*.
@@ -52,6 +54,39 @@ New exercises (from the picker's *New exercise* or Settings) get a type too.
 - **PRs**: bodyweight → most reps, most added weight, least assistance. Timed → longest hold (and most added weight).
 - **Volume**: bodyweight sets count (your latest body weight on that day + added kg) × reps. Timed sets show **time under tension** instead of volume, and are not counted as hard sets per muscle group.
 - **Progress charts**: bodyweight → best reps per session, plus added weight when you used any. Timed → best hold.
+
+## Programs
+
+*Train → Programs.* From top to bottom:
+- **Active program**: its name, the next session, *Start*, and **⋯** (*Skip to next*, *Choose another day*, *Edit program*, *Stop program*). Skip, choose and stop show an Undo toast. Stopping never deletes history.
+- **My workouts**: your templates. Tap one to preview it and *Start*; it also has *Rename*, *Edit*, *Duplicate* and *Delete* (Undo). *New workout* opens the template editor.
+- **My programs**: programs you made or customized. *New program* opens the program builder.
+- **Library**: the built-in programs from `data/programs.json`, grouped *Gym splits*, *Stretch & mobility*, *For runners & golfers*, with filter chips *All · 2–3 d · 4 d · 5–6 d · Mobility*. (*Golf mobility & rotation* is in the file but hidden in the app for now.)
+
+**Program page**: goal, level, days, minutes, summary, *How to progress*, warm-up, notes, a suggested Mon–Sun week, and every session (tap to see its exercises, e.g. "Bench Press · 5 × 5 (last set 5+) · rest 3:00"), with *Start this session now* and *Save as template*. Credits link to the source. **Start program** makes it the active one at its first session; **Customize** copies it into My programs as "My …" and opens the editor. Built-in programs never change.
+
+**Next up**: with a program active, Train shows a card at the top: "NEXT UP · Reddit PPL / Pull B · Row / 6 exercises · ~60 min / Start". Finishing (or logging) a session from the program moves Next up to the session after it in the program's order, wrapping round. For a run session (Hybrid) the button is *Log run*: the cardio sheet opens with Run and the run type filled in and the prescription shown above the fields.
+
+**A workout from a program or template**:
+- every exercise shows its target under the name ("4 × 8–12 · rest 1:30 · leave 2 in reserve") and the program's note;
+- weights come from the last time you did that exercise; reps too if they were inside the target range, otherwise the bottom of the range;
+- an AMRAP last set has a "5+" tag and an empty reps cell;
+- **↑ 2.5 kg suggested** appears when you reached the top of the program's range on every set last time. Tapping it adds the weight to the sets you haven't ticked; it's never applied by itself;
+- the prescription's rest is used for the rest timer (this workout only);
+- **Replace exercise** (exercise ⋯ menu): similar exercises first (same movement pattern, then the same muscle group), then a search of your whole library. The set count and rest stay, the values are cleared, and the columns switch if you go from reps to a timed hold;
+- **holds** (stretches, planks) prescribed by the program have a **▶ countdown** from the target time. At 0 it vibrates (Android) and ticks the set; "each side" holds count down twice with a *Switch sides* cue. Your own holds keep the count-up stopwatch.
+
+**"You changed this session"**: when you finish a program or template workout whose *structure* changed (exercises added, removed, replaced or reordered, or set counts), a sheet over the report lists the changes and offers *Update "<your program or template>"*, *Save to my copy of <built-in>* (copies the program, applies the change, makes the copy your active program and keeps your place), *Save as new workout template*, or *Just this once*. Weights and reps never count as a change. The workout is saved whatever you choose.
+
+**Templates**: made from a program session, from a finished workout (*Save as template* at the bottom of its report), from the sheet above, or from scratch. The editor has the name, then one row per exercise; tap a row to set sets, reps (one number or a range) or seconds, rest, each side, last-set AMRAP and a note, and to move or remove it (Undo).
+
+**Program builder** (*New program*, *Customize*, *Edit program*): name, days per week, sessions (strength, mobility or a run; tap one to edit its exercises, or for a run its type, duration range and note), the **order** Next up follows (by default the order you made the sessions; a session can appear twice, like PPL's legs day), and an optional suggested week. Nothing is saved until *Save*; going back drops the edits. Your program's ⋯ has *Edit*, *Duplicate* and *Delete* (Undo); deleting the active program stops it.
+
+**Exercises from programs**: the library's exercises are linked to yours by name or by your *Other names* (case and plurals ignored), so "Pull ups" is your own exercise. Missing ones are added to your library only when you start or copy a session that uses them, never all at once.
+
+**Mobility**: exercises in the *Mobility* group are stretches and drills. A session made only of them (or a mobility session of a program) is saved as a mobility session: History has a *Mobility* filter and its own icon, the report shows the duration and how many holds and drills you did out of the total, with no PR or advice blocks. Mobility exercises are left out of volume, estimated 1RM, PRs, strength charts and hard sets per muscle group, and never trigger the hard-run-before-squats warning (a Cossack squat isn't a leg day). Timed holds are also out of volume, 1RM and hard sets.
+
+**Weekly count**: the report's *This week* and the copied text show "Program: Reddit PPL, 4 of 6 sessions this week" (the training days of its week, or its days per week; no target for programs that have neither).
 
 ## Rest timer sound
 
@@ -108,12 +143,15 @@ An *Easy* run with avg HR above 150 shows: "This was harder than easy; slow down
 
 ```jsonc
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "app": "gym-log",
   "exportedAt": "2026-12-10T18:30:00+01:00",   // local time with UTC offset
   "timeZone": "Europe/Paris",
   "fieldGuide": { ... },
   "gymSessions": [ { "id", "date": "2026-12-08", "startLocal": "2026-12-08T17:05:00", "endLocal", "createdLocal",
+                     "kind": "gym",                      // gym | mobility (+ "setsPlanned" for mobility)
+                     "programRef": { "source": "builtin", "programId": "reddit-ppl", "sessionId": "pull-b" },  // or null
+                     "programName": "Push Pull Legs (Reddit PPL)", "sessionName": "Pull B · Row",
                      "entries": [ { "exId": "lat-machine", "exercise": "Lat machine",
                                     "kind": "weight_reps",          // weight_reps | bodyweight_reps | timed
                                     "eachSide": null,               // timed only: true = time per side
@@ -124,24 +162,31 @@ An *Easy* run with avg HR above 150 shows: "This was harder than easy; slow down
   "cardio": [ {
     "id", "type": "run",                  // run | swim | golf
     "startLocal": "2026-12-03T17:57",     // local time, as on the watch
-    "durationSec": 905, "avgHr": 158, "maxHr": 171, "calories": 200, "rpe": 7, "notes": null,
+    "durationSec": 905, "avgHr": 158, "maxHr": 171, "calories": 200, "rpe": 7, "notes": null, "programRef": null,
     "run":  { "distanceKm": 3.03, "sessionType": "easy",   // easy | tempo | intervals | long
               "intervals": null,                          // { reps, repDistanceM, repTimeSec, restSec } for intervals
               "cadenceSpm": 162, "strideCm": 123, "paceSecPerKm": 299, "speedKmh": 12.05 },
     "swim": null,   // { distanceM, poolLengthM, laps, style, strokes, swolf, paceSecPer100m }
     "golf": null    // { holes, walked, steps }
   } ],
-  "exercises": [ ... ], "profile": { ... }, "settings": { ... }, "workoutInProgress": null
+  "exercises": [ ... ],                  // each with "kind" and "catalogId"
+  "templates": [ { "id", "name", "createdLocal", "updatedLocal", "exercises": [ Prescription ] } ],
+  "programs":  [ { "id", "name", "basedOn", "daysPerWeek", "rotation": [sessionId], "week": [sessionId|null ×7] | null,
+                   "sessions": [ { "id", "name", "type": "strength", "minutes", "exercises": [ Prescription ] } ] } ],
+  "activeProgram": { "source": "builtin", "programId": "reddit-ppl", "rotationIndex": 3, "startedLocal" },   // or null
+  "profile": { ... }, "settings": { ... }, "workoutInProgress": null
 }
+// Prescription: { "exId", "sets", "reps": 8 | [8, 12], "seconds": 30, "perSide", "amrapLast", "rir", "rest": 90, "note" }
 ```
 
 Rules:
 - only the sub-object matching `type` is filled; the other two are `null`;
 - every empty optional field is `null`;
 - numbers are numbers, not strings;
-- all times are local, ISO 8601.
+- all times are local, ISO 8601;
+- built-in programs are not in the file, only references to them (`programRef`, `activeProgram`, `basedOn`).
 
-*Import* reads this format, the previous backup format and the very first version's files.
+*Import* reads this format (version 3), version 2 files (no templates or programs; nothing points at a program), the earlier backup format and the very first version's files.
 
 ## How to write your notes
 
@@ -198,11 +243,23 @@ To try it on your phone over Wi-Fi, open `http://<your-computer-ip>:8080`. The a
 npm test
 ```
 
-This runs 64 tests with Node 18+ and no installs:
+This runs the unit tests (142 at the last count) with Node 18+ and no installs:
 - your example lines and many variants for the parser;
 - volume, PRs, progression, weekly check, the body-weight rule and the report text;
-- the data upgrade from the first version, run on a real copy of v1 data (`tests/fixtures/v1-localStorage.json`);
-- the workout logic: suggestions, ticking sets, finishing.
+- every data upgrade, run on real copies of stored data (`tests/fixtures/`: v1, v2, and v4 with a workout in progress);
+- the workout logic: suggestions, ticking sets, finishing, the sticky bar's counts and timer;
+- programs: `validatePrograms()` on `data/programs.json`, catalog → library matching, the rotation (including a session that appears twice), skip / choose / stop, the weekly count, the "You changed" check and its buttons, Customize, templates, replace, the countdown, mobility exclusions;
+- export v3 ↔ import round trip, v2 files, and that every file is in the offline cache list.
+
+To check the program library after editing it:
+
+```bash
+node tools/validate-programs.mjs
+```
+
+### Adding or changing a built-in program
+
+Edit `data/programs.json` (its `about` field explains the format), run the validator above and `npm test`, then bump `VERSION` in `sw.js` when testing locally. Exercises refer to keys in the file's `exercises` catalog; exercises that share a `pattern` are offered as swaps. To hide a program from the app without deleting it, add its id to `HIDDEN_PROGRAMS` in `js/programs.js`.
 
 ## Deploy for free
 
@@ -243,7 +300,7 @@ It then opens full-screen, works with no signal, and keeps its data.
 - Everything is saved **only on your phone**, in the browser's localStorage for this site. Nothing is sent anywhere.
 - Data belongs to the URL: the GitHub Pages copy and a Netlify copy have separate data. Pick one URL and stick with it.
 - **Back up regularly**: Train → settings icon → Data → **Export** (on a phone this opens the share sheet, so you can save to Files or Drive). **Import backup** restores one and replaces the current data; you can undo it right after.
-- **Updates never lose data**: your data stays under the same storage key (`gymlog.v1`) and is converted in place the first time a new version opens. A workout in progress carries over. Before each conversion an untouched copy is kept on the phone (`gymlog.backup.preV2`, `gymlog.backup.preV3`, …); *Settings → Copy from before the update* saves the latest one as a file. Old backup files can still be imported.
+- **Updates never lose data**: your data stays under the same storage key (`gymlog.v1`) and is converted in place the first time a new version opens. A workout in progress carries over. Before each conversion an untouched copy is kept on the phone (`gymlog.backup.preV2` … `gymlog.backup.preV5`, the last one from before Programs); *Settings → Copy from before the update* saves the latest one as a file. Old backup files can still be imported.
 - On iPhone, Safari may clear data for websites you haven't visited in a while. The home-screen app is exempt from that, which is one more reason to install it (and to keep backups).
 
 ## Updating the app
@@ -262,7 +319,9 @@ When testing locally (no deploy), bump `VERSION` in `sw.js` after changing files
 - **Two workouts on the same day** count as one training day in the weekly check.
 - **Week**: Monday to Sunday. "So far" is shown while the week is still in progress.
 - **Cardio**: duration is the only required field. Empty notes export as `null`. Pace and speed are rounded to the second and to 0.01 km/h. "Hard run" means Tempo, Intervals or RPE ≥ 8. "Leg-heavy" means any exercise with *squat* or *hex* in its name.
-- **Export vs storage version**: the export file is `schemaVersion: 2` (the exercise types only added fields). The data stored on the phone has its own version (now 4), so the two can change separately.
+- **Export vs storage version**: the export file is `schemaVersion: 3` (Programs added templates, programs and where each session came from). The data stored on the phone has its own version (now 5), so the two can change separately.
+- **Upgrade to Programs (storage v5)**: nothing is changed, only added: `catalogId: null` on exercises, `kind: "gym"` and `programRef: null` on sessions, `programRef: null` on cardio, and empty `templates`, `programs` and `activeProgram`. A workout in progress keeps its timer.
+- **Programs**: one program is active at a time; starting another replaces it (Undo). "Customize" names the copy "My <program name>". A session started outside the active program (*Start this session now*) doesn't move Next up.
 - **Upgrade to exercise types (storage v4)**: the 9 bodyweight/timed exercises are added to your library, except when you already have one with the same name (e.g. your own "Pull ups"). Such an exercise becomes *Bodyweight × reps* only if none of its sets had a weight; otherwise it stays as it was. If you had changed the old single *Default rest*, it's kept for compounds and isolation.
 - **Stopwatch**: the time on the row updates every second; the start time is saved, so it survives a reload. Stopping it doesn't tick the set, so you can fix the time first.
 - **Double progression**:
@@ -291,7 +350,11 @@ sw.js                  service worker (offline cache)
 css/app.css            design tokens and all styles
 js/app.js              routing between screens
 js/core.js             shared state, event wiring, sheets, toasts, undo
-js/screen-*.js         one file per screen: train, paste, history (+ report), cardio (log sheet + report), progress, body, settings
+js/screen-*.js         one file per screen: train, paste, history (+ report), cardio (log sheet + report), progress, body, settings,
+                       programs (Programs, program page, Next up), template (My workouts, template editor, "You changed" sheet),
+                       program-edit (program builder + session editor)
+js/programs.js         built-in library loader, catalog → your exercises, rotation / Next up, structure diff, copies
+js/rx-editor.js        prescription list editor shared by templates and program sessions
 js/sets-ui.js          set table shared by the live workout, paste preview and edit screen (delete, undo, ⋯ menu)
 js/week-ui.js          "This week" gym + cardio summary and the hard-run flag
 js/progress-cardio.js  Progress → Cardio
@@ -310,6 +373,9 @@ js/chart.js            small SVG line chart (ink line, mute dots) with tap toolt
 js/store.js            localStorage, data upgrades, backup export/import
 js/library.js          default exercise library, exercise types, rest groups
 js/util.js             dates, formatting helpers
+data/programs.json     built-in program library (read-only; precached for offline)
+tools/validate-programs.mjs  checks programs.json (also run by the unit tests)
+docs/                  PROGRAMS-SPEC.md (the Programs spec) and the prompt it was built from
 icons/                 app icons
 tests/                 node:test unit tests (+ fixtures of real stored data)
 DESIGN.md              design rules (short), pointing to design/
