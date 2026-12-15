@@ -152,10 +152,25 @@ body.np-open main { padding-bottom: 480px; }
 .head-actions { display: flex; gap: var(--space-0-5); }
 .screen-head { min-height: var(--tap-min); display: flex; align-items: center; justify-content: space-between; gap: var(--space-1); }
 .screen-head .t-footnote { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-#clock:not(:empty)::before { content: '·\00a0'; }
 .screen-head .btn-icon { margin-right: -10px; }
 .screen-head + .head { padding-top: 0; }
 #app > .head:first-child { padding-top: var(--tap-min); }
+/* Live workout: sticky bar (date · timer · sets). The page itself scrolls (no overflow container),
+   so sticky works on the bar as a direct child of main. It covers the status bar area when pinned. */
+.wbar {
+  position: sticky; top: 0; z-index: 15;
+  margin: calc(-1 * var(--safe-t)) calc(-1 * var(--space-2)) 0; padding: var(--safe-t) var(--space-2) 0;
+  background: var(--canvas);
+}
+.wbar-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--space-1); min-height: 48px; font: var(--subhead); color: var(--mute); }
+.wbar-time { font: var(--numeric-md); color: var(--ink); text-align: center; min-width: 4ch; }
+.wbar-sets { text-align: right; white-space: nowrap; }
+.wbar-date { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wbar-line { height: 2px; background: var(--hairline); margin: 0 calc(-1 * var(--space-2)); }
+.wbar-line > i { display: block; height: 100%; background: var(--accent); transition: width var(--motion); }
+.wbar + .head { padding-top: var(--space-1); }
+/* Rows scrolled into view stop below the bar. */
+body:has(.wbar) .ex-block, body:has(.wbar) .set-row { scroll-margin-top: calc(var(--safe-t) + 64px); }
 .nav-row { display: flex; align-items: center; justify-content: space-between; min-height: var(--tap-min); margin: 0 -8px; }
 .nav-back { display: inline-flex; align-items: center; gap: 2px; min-height: var(--tap-min); padding: 0 8px 0 0; color: var(--mute); font: var(--text-body); }
 .nav-back .i { width: 22px; height: 22px; }

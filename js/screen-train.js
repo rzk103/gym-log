@@ -8,7 +8,7 @@ import { icon } from './icons.js';
 import { stopRest, onTick } from './rest.js';
 import { head, openExercisePicker, saveFile, datePick } from './ui.js';
 import { blocksHTML } from './sets-ui.js';
-import { newWorkout, addExercise, workoutCounts, finishWorkout, workoutFromSession } from './workout.js';
+import { newWorkout, addExercise, workoutCounts, finishWorkout, workoutFromSession, elapsedSec, fmtElapsed } from './workout.js';
 import { sortedSessions, weeklyCheck, bodyWeightOn } from './stats.js';
 import { buildReport, sessionTitle, sessionSummary } from './report.js';
 import { openCardioLog } from './screen-cardio.js';
@@ -125,24 +125,32 @@ actions['repeat-last'] = () => {
 /* Active workout                                                      */
 /* ================================================================== */
 
-const elapsed = (w) => {
-  if (!w.startedAt) return null;
-  const s = Math.max(0, Math.floor((Date.now() - w.startedAt) / 1000));
-  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
-  return `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
-};
-
-onTick(() => {
+// The clock in the sticky bar: recomputed from the start time every second and when the app comes back.
+const tickClock = () => {
   const el = document.getElementById('clock');
-  if (el && app.state.draft) el.textContent = elapsed(app.state.draft) ?? '';
-});
+  if (el && app.state.draft) el.textContent = fmtElapsed(elapsedSec(app.state.draft));
+};
+onTick(tickClock);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) tickClock(); });
+
+/** Sticky bar: date · timer · sets done / total, and a 2 px progress line. */
+function workoutBarHTML(w, c) {
+  const pct = c.total ? Math.round((c.done / c.total) * 100) : 0;
+  return `<div class="wbar" id="wbar">
+      <div class="wbar-row">
+        <span class="wbar-date">${fmtDate(w.date)}</span>
+        <span id="clock" class="wbar-time num" aria-hidden="true">${fmtElapsed(elapsedSec(w))}</span>
+        <span class="wbar-sets num" role="status" aria-live="polite">${c.done} / ${c.total} sets</span>
+      </div>
+      <div class="wbar-line" aria-hidden="true"><i style="width:${pct}%"></i></div>
+    </div>`;
+}
 
 function renderActive(w) {
   const c = workoutCounts(app.state, w, bodyWeightOn(app.state, w.date));
   const title = w.exercises.length ? sessionTitle(app.state, { entries: w.exercises.map((b) => ({ exId: b.exId, sets: b.sets })) }) : 'Workout';
-  const time = elapsed(w);
   document.getElementById('app').innerHTML = `
-    <div class="screen-head"><span class="t-footnote">${icon('timer', 18)}${fmtDate(w.date)}<span id="clock" class="num">${time ?? ''}</span> · ${c.done} of ${c.total} sets</span></div>
+    ${workoutBarHTML(w, c)}
     ${head({ title })}
     ${blocksHTML(w, 'draft')}
     <div class="workout-actions">

@@ -293,7 +293,9 @@ function markEditing(act, setKey) {
     const panel = document.querySelector('#sheet .sheet-panel');
     const top = panel ? panel.getBoundingClientRect().top : innerHeight;
     const r = cell.getBoundingClientRect();
+    const barBottom = document.getElementById('wbar')?.getBoundingClientRect().bottom ?? 0;
     if (r.bottom > top - 16) scrollBy({ top: r.bottom - top + 24, behavior: 'smooth' });
+    else if (r.top < barBottom + 8) scrollBy({ top: r.top - barBottom - 16, behavior: 'smooth' });
   });
 }
 const withMark = (act, open) => (el, ...rest) => { open(el, ...rest); const { s } = find(el); if (s) markEditing(act, s.key); };

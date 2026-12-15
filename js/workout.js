@@ -143,7 +143,18 @@ export function stopStopwatch(w, now = Date.now()) {
 
 export const stopwatchSeconds = (w, now = Date.now()) => (w?.stopwatch ? Math.max(0, Math.floor((now - w.stopwatch.startAt) / 1000)) : 0);
 
-/** Counts for the header. */
+/** Seconds since the workout started (from the stored start time, so it is right after the phone sleeps). */
+export const elapsedSec = (w, now = Date.now()) => (w?.startedAt ? Math.max(0, Math.floor((now - w.startedAt) / 1000)) : null);
+
+/** Workout clock: m:ss under an hour, then h:mm:ss. */
+export function fmtElapsed(sec) {
+  if (sec == null) return '';
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  const ss = String(s).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
+
+/** Counts for the sticky bar: done = ticked sets, total = every set row. */
 export function workoutCounts(state, w, bw = null) {
   let done = 0, total = 0, volume = 0;
   for (const b of w.exercises) {
