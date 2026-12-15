@@ -9,6 +9,7 @@ import {
   setLibrary, builtinProgram, findCatalogMatch, resolveCatalog, startProgram, nextSession, advanceAfter, skipNext,
   chooseNext, stopProgram, structureDiff, changeLines, forkProgram, sessionPrescriptions, planOf, programWeek,
   programWeekText, prescriptionsFromWorkout, deleteProgram, rxLine, HIDDEN_PROGRAMS, weeklyTarget,
+  rxsFromBlocks, sourceOf, updateSource, saveToCopy, newTemplate, templateRxFromSession, newProgram,
 } from '../js/programs.js';
 import { workoutFromPrescriptions, suggestion, toggleSet, finishWorkout, restFor, elapsedSec } from '../js/workout.js';
 import { isLegHeavySession, weeklyLoad, normalizeCardio } from '../js/cardio.js';
@@ -319,4 +320,94 @@ test('countdown: per side runs twice, then ticks the set with the target time', 
   assert.equal(advanceCountdown(st, w, 61_500), 'done');
   assert.equal(w.countdown, null);
   assert.deepEqual([b.sets[0].sec, b.sets[0].done, b.sets[1].done], [30, true, false]);
+});
+
+/* ---------- "You changed this session" buttons (B7) and templates (B8) ---------- */
+
+test('B7: the new prescriptions come from the workout as it is now', () => {
+  const st = fresh();
+  const w = workoutFromPrescriptions(st, [
+    { exId: 'lat-machine', sets: 3, reps: [8, 12], rest: 90, rir: 2, note: 'slow' },
+    { exId: 'leg-extension', sets: 3, reps: [10, 15], rest: 60 },
+  ], '2026-12-15', {}, 0);
+  replaceExercise(st, w, w.exercises[0].key, 'pull-up');
+  w.exercises[1].sets.pop();
+  w.exercises.push({ key: 'k', exId: 'plank', sets: [{}, {}] });
+  w.exercises.push({ key: 'e', exId: 'chest-press-machine', sets: [] }); // all its sets removed: dropped
+  const rxs = rxsFromBlocks(st, w.exercises, (b) => restFor(st, b.exId, b));
+  assert.deepEqual(rxs, [
+    { exId: 'pull-up', sets: 3, reps: [8, 12], rest: 90, rir: 2, note: 'slow' },
+    { exId: 'leg-extension', sets: 2, reps: [10, 15], rest: 60 },
+    { exId: 'plank', sets: 2, rest: restFor(st, 'plank'), seconds: 30 },
+  ]);
+});
+
+test('B7: Update changes only your program session or template; a built-in is never changed', () => {
+  const st = fresh();
+  const p = newProgram(st, 'My PPL');
+  p.sessions.push({ id: 's1', name: 'Push', type: 'strength', exercises: [{ exId: 'bench', sets: 3, reps: 5, rest: 180 }] });
+  p.rotation.push('s1');
+  const rxs = [{ exId: 'incline-bench-press', sets: 4, reps: [8, 12], rest: 120 }];
+  assert.equal(sourceOf(st, lib, { source: 'user', programId: p.id, sessionId: 's1' }).name, 'My PPL');
+  assert.ok(updateSource(st, { source: 'user', programId: p.id, sessionId: 's1' }, rxs));
+  assert.deepEqual(p.sessions[0].exercises, rxs);
+  rxs[0].sets = 9;
+  assert.equal(p.sessions[0].exercises[0].sets, 4, 'a copy, not shared');
+  const t = newTemplate(st, 'Upper', [{ exId: 'bench', sets: 3, reps: 5, rest: 180 }]);
+  assert.ok(updateSource(st, { source: 'template', programId: t.id, sessionId: null }, rxs));
+  assert.equal(t.exercises[0].exId, 'incline-bench-press');
+  const before = JSON.stringify(builtinProgram(lib, 'reddit-ppl'));
+  assert.equal(updateSource(st, { source: 'builtin', programId: 'reddit-ppl', sessionId: 'push-a' }, rxs), false);
+  assert.equal(JSON.stringify(builtinProgram(lib, 'reddit-ppl')), before);
+  assert.equal(sourceOf(st, lib, { source: 'template', programId: 'gone', sessionId: null }), null);
+});
+
+test('B7: Save to my copy forks the built-in, applies the change, makes it active and keeps your place', () => {
+  const st = fresh();
+  startProgram(st, 'builtin', 'reddit-ppl');
+  const ref = { source: 'builtin', programId: 'reddit-ppl', sessionId: 'pull-a' };
+  st.activeProgram.rotationIndex = 0;
+  advanceAfter(st, lib, ref); // finishing Pull A (first in the rotation) -> next is Push A
+  const next = nextSession(st, lib).session.id;
+  const rxs = [{ exId: 'pull-up', sets: 4, reps: [6, 10], rest: 120 }];
+  const before = JSON.stringify(builtinProgram(lib, 'reddit-ppl'));
+  const copy = saveToCopy(st, lib, ref, rxs);
+  assert.equal(copy.name, 'My Push Pull Legs (Reddit PPL)');
+  assert.deepEqual(copy.sessions.find((s) => s.id === 'pull-a').exercises, rxs);
+  assert.deepEqual(st.activeProgram, { ...st.activeProgram, source: 'user', programId: copy.id });
+  assert.equal(nextSession(st, lib).session.id, next, 'same place in the rotation');
+  assert.equal(JSON.stringify(builtinProgram(lib, 'reddit-ppl')), before, 'the built-in is unchanged');
+  // From a session started without the program being active: the copy becomes active, after that session.
+  const st2 = fresh();
+  const c2 = saveToCopy(st2, lib, { source: 'builtin', programId: 'phul', sessionId: builtinProgram(lib, 'phul').rotation[1] }, rxs);
+  assert.equal(st2.activeProgram.programId, c2.id);
+  assert.equal(st2.activeProgram.rotationIndex, 2 % c2.rotation.length);
+});
+
+test('weekly count: sessions logged before you customized the program still count for the copy', () => {
+  const st = fresh();
+  startProgram(st, 'builtin', 'reddit-ppl');
+  st.sessions.push({ id: 'a', date: '2026-12-14', entries: [], kind: 'gym', programRef: { source: 'builtin', programId: 'reddit-ppl', sessionId: 'pull-a' } });
+  const copy = forkProgram(st, lib, 'reddit-ppl');
+  st.activeProgram = { ...st.activeProgram, source: 'user', programId: copy.id };
+  st.sessions.push({ id: 'b', date: '2026-12-15', entries: [], kind: 'gym', programRef: { source: 'user', programId: copy.id, sessionId: 'push-a' } });
+  assert.equal(programWeek(st, lib, '2026-12-15').done, 2);
+});
+
+test('templates: from a finished workout (its exercises and set counts) and started like a program session', () => {
+  const st = fresh();
+  const session = { id: 's', date: '2026-12-15', entries: [{ exId: 'chest-press-machine', sets: [{}, {}, {}, {}] }, { exId: 'plank', sets: [{}, {}] }] };
+  const rxs = templateRxFromSession(st, session, (id) => restFor(st, id));
+  const t = newTemplate(st, '  Upper A ', rxs);
+  assert.equal(t.name, 'Upper A');
+  assert.deepEqual(t.exercises.map((r) => [r.exId, r.sets, r.reps ?? r.seconds]), [['chest-press-machine', 4, [8, 12]], ['plank', 2, 30]]);
+  const w = workoutFromPrescriptions(st, t.exercises, '2026-12-15', { programRef: { source: 'template', programId: t.id, sessionId: null }, sessionName: t.name });
+  assert.deepEqual(w.plan, [{ exId: 'chest-press-machine', sets: 4 }, { exId: 'plank', sets: 2 }]);
+  w.exercises.forEach((b) => b.sets.forEach((x) => { x.done = true; x.kg = 50; x.reps = 8; x.t = 30; }));
+  const { session: saved } = finishWorkout(st, w);
+  assert.deepEqual(saved.programRef, { source: 'template', programId: t.id, sessionId: null });
+  assert.equal(saved.sessionName, 'Upper A');
+  // a template session never moves a program on
+  startProgram(st, 'builtin', 'reddit-ppl');
+  assert.equal(advanceAfter(st, lib, saved.programRef), false);
 });

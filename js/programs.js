@@ -257,7 +257,9 @@ export function programWeek(state, lib, date = today()) {
   const p = activeProgramOf(state, lib);
   if (!a || !p) return null;
   const from = weekStart(date), to = addDays(from, 6);
-  const mine = (r) => r && r.source === a.source && r.programId === a.programId;
+  // Sessions logged from the built-in before you customized it count for your copy.
+  const mine = (r) => r && ((r.source === a.source && r.programId === a.programId)
+    || (a.source === 'user' && p.basedOn && r.source === 'builtin' && r.programId === p.basedOn));
   const gym = state.sessions.filter((s) => s.date >= from && s.date <= to && mine(s.programRef)).length;
   const cardio = (state.cardio || []).filter((c) => { const d = c.startLocal.slice(0, 10); return d >= from && d <= to && mine(c.programRef); }).length;
   return { program: p, done: gym + cardio, target: weeklyTarget(p) };
@@ -336,6 +338,66 @@ export function prescriptionsFromWorkout(state, rxs, blocks, restOf) {
     }
     return rxForExercise(state, b.exId, b.sets.length, restOf(b));
   });
+}
+
+/**
+ * Prescriptions from the live workout's blocks as they are now: program blocks keep their
+ * prescription (with the current exercise, set count and rest); added exercises get their own
+ * range. Used by "Update", "Save to my copy" and "Save as new workout template".
+ */
+export function rxsFromBlocks(state, blocks, restOf) {
+  return blocks.filter((b) => b.sets.length && state.exercises.some((e) => e.id === b.exId)).map((b) => (b.rx
+    ? { ...clone(b.rx), exId: b.exId, sets: b.sets.length, rest: b.rest ?? b.rx.rest ?? restOf(b) }
+    : rxForExercise(state, b.exId, b.sets.length, restOf(b))));
+}
+
+/** Name of what a workout came from: "My PPL" / "Push A" template; null if it no longer exists. */
+export function sourceOf(state, lib, ref) {
+  if (!ref) return null;
+  if (ref.source === 'template') {
+    const t = state.templates.find((x) => x.id === ref.programId);
+    return t ? { kind: 'template', name: t.name, item: t } : null;
+  }
+  const p = programOf(state, lib, ref.source, ref.programId);
+  const s = sessionOf(p, ref.sessionId);
+  return p && s ? { kind: ref.source, name: p.name, item: p, session: s } : null;
+}
+
+/** "Update <name>": your program session or template takes the workout's structure. */
+export function updateSource(state, ref, rxs, now = Date.now()) {
+  if (ref?.source === 'template') {
+    const t = state.templates.find((x) => x.id === ref.programId);
+    if (!t) return false;
+    t.exercises = clone(rxs);
+    t.updatedLocal = localDateTime(now);
+    return true;
+  }
+  if (ref?.source !== 'user') return false;
+  const p = state.programs.find((x) => x.id === ref.programId);
+  const s = sessionOf(p, ref.sessionId);
+  if (!s) return false;
+  s.exercises = clone(rxs);
+  p.updatedLocal = localDateTime(now);
+  return true;
+}
+
+/**
+ * "Save to my copy of <built-in>": fork it, apply the change to that session, and make the copy
+ * the active program, keeping your place in the rotation.
+ */
+export function saveToCopy(state, lib, ref, rxs, now = Date.now()) {
+  const copy = forkProgram(state, lib, ref.programId, now);
+  const s = sessionOf(copy, ref.sessionId);
+  if (s) s.exercises = clone(rxs);
+  const a = state.activeProgram;
+  if (a?.source === 'builtin' && a.programId === ref.programId) {
+    state.activeProgram = { ...a, source: 'user', programId: copy.id };
+  } else {
+    startProgram(state, 'user', copy.id, now);
+    const i = copy.rotation.indexOf(ref.sessionId);
+    if (i >= 0) state.activeProgram.rotationIndex = (i + 1) % copy.rotation.length;
+  }
+  return copy;
 }
 
 /** A default prescription for a library exercise. */

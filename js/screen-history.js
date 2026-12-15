@@ -11,6 +11,7 @@ import { MAJOR_GROUPS } from './library.js';
 import { CARDIO_TYPES, RUN_TYPES, SWIM_STYLES, cardioDate, cardioTime, fmtDuration, paceText, distanceText, easyRunTooHard } from './cardio.js';
 import { TYPE_ICON } from './screen-cardio.js';
 import { weekLoadHTML } from './week-ui.js';
+import { openChangeSheet } from './screen-template.js';
 import { today, fmtDate, fmtNum, fmtInt, esc, weekStart, addDays } from './util.js';
 
 /* ================================================================== */
@@ -185,9 +186,11 @@ export function renderReport(id) {
       <div class="li-sub wrap">${esc(rep.bw.rule.text)}</div></div></a></div>` : ''}
 
     <div class="list" style="margin-top:24px">
+      <button class="li" data-act="report-template" data-id="${id}"><span class="li-icon">${icon('template', 20)}</span><div class="li-main"><div class="li-title">Save as template</div></div></button>
       <a class="li" href="#edit/${id}" data-act="edit-session" data-id="${id}"><span class="li-icon">${icon('pencil', 20)}</span><div class="li-main"><div class="li-title">Edit workout</div></div></a>
       <button class="li danger" data-act="report-delete" data-id="${id}"><span class="li-icon">${icon('trash', 20)}</span><div class="li-main"><div class="li-title">Delete workout</div></div></button>
     </div>`;
+  if (app.ui.pendingChange?.sessionId === id) openChangeSheet();
 }
 
 /* Always start editing from the saved session (drop edits that were never saved). */

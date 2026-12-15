@@ -8,13 +8,14 @@ import { icon } from './icons.js';
 import { stopRest, onTick } from './rest.js';
 import { head, openExercisePicker, saveFile, datePick } from './ui.js';
 import { blocksHTML } from './sets-ui.js';
-import { newWorkout, addExercise, workoutCounts, finishWorkout, workoutFromSession, elapsedSec, fmtElapsed } from './workout.js';
+import { newWorkout, addExercise, workoutCounts, finishWorkout, workoutFromSession, elapsedSec, fmtElapsed, restFor } from './workout.js';
 import { sortedSessions, weeklyCheck, bodyWeightOn } from './stats.js';
 import { buildReport, sessionTitle, sessionSummary } from './report.js';
 import { openCardioLog } from './screen-cardio.js';
 import { latestBackupKey } from './store.js';
 import { nextUpHTML, programsRowSub } from './screen-programs.js';
-import { loadLibrary, libraryNow, advanceAfter } from './programs.js';
+import { loadLibrary, libraryNow, advanceAfter, structureDiff, changeLines, rxsFromBlocks } from './programs.js';
+import { chooseStartSheet } from './screen-template.js';
 import { weeklyLoad, fmtDuration } from './cardio.js';
 import { today, fmtDate, esc } from './util.js';
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -110,11 +111,16 @@ actions['notice-download'] = async () => {
 actions['log-cardio'] = () => openCardioLog();
 
 actions.start = () => {
+  if (app.state.templates.length) chooseStartSheet(startEmpty);
+  else startEmpty();
+};
+
+function startEmpty() {
   app.state.draft = newWorkout(today());
   commit();
   rerender();
   openExercisePicker({ onPick: pickIntoWorkout });
-};
+}
 
 actions['repeat-last'] = () => {
   const last = sortedSessions(app.state).pop();
@@ -207,7 +213,20 @@ actions.finish = () => {
 actions['finish-now'] = () => { closeSheet(); finishNow(); };
 
 async function finishNow() {
-  const { session } = finishWorkout(app.state, app.state.draft);
+  const w = app.state.draft;
+  const { session } = finishWorkout(app.state, w);
+  // Started from a program session or template and its structure changed: ask over the report (B7).
+  app.ui.pendingChange = null;
+  if (w.plan && w.programRef) {
+    const diff = structureDiff(w.plan, w.exercises.filter((b) => b.sets.length));
+    if (diff.changed) {
+      app.ui.pendingChange = {
+        sessionId: session.id, ref: w.programRef, sessionName: w.sessionName,
+        rxs: rxsFromBlocks(app.state, w.exercises, (b) => restFor(app.state, b.exId, b)),
+        lines: changeLines(diff, (id) => exById(id)?.name || 'exercise'),
+      };
+    }
+  }
   // A session from the active program moves it on (the built-in library may still be loading).
   const lib = session.programRef?.source === 'builtin' ? await loadLibrary().catch(() => null) : libraryNow();
   advanceAfter(app.state, lib, session.programRef);

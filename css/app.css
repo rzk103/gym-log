@@ -771,3 +771,11 @@ button.rep-row:active { background: var(--surface-high); }
 .amrap-tag { display: block; font: 600 10px/1 var(--font); color: var(--mute); letter-spacing: .02em; }
 .sheet-panel input[type="search"] { margin-top: var(--space-1); }
 .cell.running .v { font-size: 15px; }
+
+/* ---------- Templates and the prescription editor ---------- */
+.li-num { flex: none; width: 24px; text-align: center; font: var(--subhead); color: var(--mute); font-variant-numeric: tabular-nums; }
+.field-row input.rx-num { width: 56px; flex: none; text-align: center; }
+.tpl-preview { padding-bottom: var(--space-1); }
+.change-list { padding-left: 18px; margin: var(--space-1) 0 var(--space-2); }
+.sheet-buttons { display: flex; flex-direction: column; gap: var(--space-1); margin-top: var(--space-2); }
+.sheet-buttons .btn-text { align-self: center; min-height: var(--tap-min); }
