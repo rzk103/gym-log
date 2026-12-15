@@ -13,6 +13,8 @@ import { sortedSessions, weeklyCheck, bodyWeightOn } from './stats.js';
 import { buildReport, sessionTitle, sessionSummary } from './report.js';
 import { openCardioLog } from './screen-cardio.js';
 import { latestBackupKey } from './store.js';
+import { nextUpHTML, programsRowSub } from './screen-programs.js';
+import { loadLibrary, libraryNow, advanceAfter } from './programs.js';
 import { weeklyLoad, fmtDuration } from './cardio.js';
 import { today, fmtDate, esc } from './util.js';
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -45,12 +47,14 @@ function renderIdle() {
     <div class="screen-head"><span class="t-footnote">${fmtDate(today())}</span>
       <a class="btn-icon" href="#settings" aria-label="Settings">${icon('settings', 24)}</a></div>
     ${head({ title: 'Train' })}
+    ${nextUpHTML()}
     ${showNotice ? `<div class="notice">${icon('download', 20)}
       <div style="flex:1">App updated. All your data was kept. A copy of your data from before the update is saved on this phone.
         <div class="btn-row" style="margin-top:8px"><button class="btn-text" data-act="notice-download">Save copy</button>
         <button class="btn-text muted" data-act="notice-dismiss">Dismiss</button></div></div></div>` : ''}
     <div class="list" style="margin-top:24px">
       ${row('data-act="log-cardio"', 'run', 'Log cardio', 'Run · Swim · Golf')}
+      ${row('href="#programs"', 'programs', 'Programs', esc(programsRowSub()))}
       ${row(`data-act="repeat-last"${last ? '' : ' disabled'}`, 'repeat', 'Repeat last session',
         last ? `${esc(sessionTitle(st, last))} · ${fmtDate(last.date)} · ${plural(new Set(last.entries.map((e) => e.exId)).size, 'exercise')}` : 'No sessions yet', last ? '' : ' disabled')}
       ${row('href="#paste"', 'clipboard', 'Paste from notes', 'Check the preview, then save')}
@@ -202,8 +206,11 @@ actions.finish = () => {
 };
 actions['finish-now'] = () => { closeSheet(); finishNow(); };
 
-function finishNow() {
+async function finishNow() {
   const { session } = finishWorkout(app.state, app.state.draft);
+  // A session from the active program moves it on (the built-in library may still be loading).
+  const lib = session.programRef?.source === 'builtin' ? await loadLibrary().catch(() => null) : libraryNow();
+  advanceAfter(app.state, lib, session.programRef);
   app.state.sessions.push(session);
   app.state.draft = null;
   commit();

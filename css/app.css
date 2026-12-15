@@ -723,3 +723,40 @@ button.rep-row:active { background: var(--surface-high); }
 
 /* Motion */
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* ================================================================== */
+/* Programs                                                            */
+/* ================================================================== */
+/* The Next up card and the active program card: the only cards in the app (spec D). */
+.card { margin-top: var(--space-2); padding: var(--space-2); background: var(--surface); border-radius: var(--radius-lg); }
+.card-cap { font: var(--caption); letter-spacing: .06em; text-transform: uppercase; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card-title { margin-top: var(--space-0-5); font: var(--title); color: var(--ink); }
+.card-sub { margin-top: 2px; font: var(--subhead); color: var(--mute); }
+.card-actions { margin-top: var(--space-2); align-items: center; }
+.card-actions .icon-btn { margin-right: -6px; }
+.next-up + .notice, .next-up + .list { margin-top: var(--space-2); }
+
+.prog-summary, .prog-text { margin: var(--space-2) 0 0; font: var(--text-body); color: var(--body); }
+.prog-text { margin-top: 0; padding: 0 var(--space-2); }
+.bullets { margin: 0; padding: 0 var(--space-2) 0 calc(var(--space-2) + 18px); font: var(--subhead); color: var(--body); }
+.bullets li + li { margin-top: var(--space-1); }
+.week-chips { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.wk-chip { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: var(--space-1) 2px; border-radius: var(--radius-md); background: var(--surface); min-width: 0; }
+.wk-chip .d { font: var(--caption); letter-spacing: .04em; text-transform: uppercase; color: var(--mute); }
+.wk-chip .s { font: 600 12px/1.2 var(--font); color: var(--ink); text-align: center; overflow: hidden; text-overflow: ellipsis; max-width: 100%; white-space: nowrap; }
+.wk-chip.rest { background: none; box-shadow: inset 0 0 0 1px var(--hairline); }
+.wk-chip.rest .s { color: var(--ash); font-weight: 500; }
+.sess-list > .sess + .sess { border-top: 1px solid var(--hairline); }
+.sess-list .sess > .li { border-top: 0; }
+.sess-body { padding: 0 var(--space-2) var(--space-2) calc(var(--space-2) + 36px); }
+.rx-line { font: var(--subhead); color: var(--body); padding: 6px 0 0; }
+.rx-line b { color: var(--ink); font-weight: 600; }
+.rx-note { font: var(--footnote); color: var(--mute); padding-top: 2px; }
+.sess-actions { margin-top: var(--space-2); flex-direction: column; }
+.sess-actions .btn { min-height: var(--tap-min); font: 600 15px/1.2 var(--font); }
+.ell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.kv-k.ell, .kv .kv-k { min-width: 0; }
+/* Log cardio opened from a program: the prescription above the fields */
+.plan-note { margin-top: var(--space-2); padding: var(--space-1-5) var(--space-2); border-radius: var(--radius-lg); background: var(--surface); }
+.plan-note .t { font: var(--headline); }
+.plan-note .s { margin-top: 2px; font: var(--subhead); color: var(--mute); }

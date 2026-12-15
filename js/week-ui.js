@@ -8,6 +8,7 @@ import { app } from './core.js';
 import { icon } from './icons.js';
 import { weeklyLoad, fmtDuration, cardioDate } from './cardio.js';
 import { today, fmtDate, fmtNum, esc } from './util.js';
+import { programWeek, libraryNow } from './programs.js';
 
 const shortDate = (iso) => fmtDate(iso).replace(/^\w+ /, '');
 const minutesText = (m) => (m >= 60 ? fmtDuration(m * 60).replace(/:00$/, '') + ' h' : `${m} min`);
@@ -24,8 +25,13 @@ export function weekLoadHTML(date, extra = '') {
   const typeRow = (key, ic, label, dist) => (t[key].count
     ? row(ic, label, `<b>${t[key].count}</b> <span class="muted">· ${dist ? `${dist} · ` : ''}${minutesText(t[key].minutes)}</span>`)
     : '');
+  // "Program: Reddit PPL, 4 of 6 sessions this week" (no target for programs without one).
+  const pw = app.state.activeProgram ? programWeek(app.state, libraryNow(), date) : null;
+  const progRow = pw ? `<div class="kv"><span class="kv-k">${icon('programs', 18)}<span class="ell">${esc(pw.program.name)}</span></span>
+      <span><b>${pw.done}</b> <span class="muted">${pw.target ? `of ${pw.target} sessions` : `session${pw.done === 1 ? '' : 's'}`}</span></span></div>` : '';
   return `<div class="section-title">This week${soFar}<span class="count">${shortDate(wk.from)} – ${shortDate(wk.to)}</span></div>
     <div class="list">
+      ${progRow}
       ${row('dumbbell', 'Gym', `<b>${wk.gymDays}</b> <span class="muted">of 3–4 sessions</span>`)}
       ${typeRow('run', 'run', 'Run', t.run.km ? `${fmtNum(t.run.km, 2)} km` : '')}
       ${typeRow('swim', 'swim', 'Swim', t.swim.m ? `${t.swim.m} m` : '')}
