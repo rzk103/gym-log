@@ -45,6 +45,7 @@ const ASSETS = [
   './js/screen-programs.js',
   './js/screen-template.js',
   './js/rx-editor.js',
+  './js/screen-program-edit.js',
   './data/programs.json',
   './js/chart.js',
   './icons/icon.svg',

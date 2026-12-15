@@ -196,6 +196,8 @@ function customize(programId, keepActive = false) {
 /* ================================================================== */
 
 export function renderPrograms() {
+  app.ui.progEdit = null; // leaving an editor drops its unsaved edits
+  app.ui.tplEdit = null;
   withLibrary((lib) => {
     const st = app.state;
     const filter = FILTERS[app.ui.progFilter] ? app.ui.progFilter : 'all';
@@ -262,6 +264,7 @@ actions['prog-filter'] = (el) => { app.ui.progFilter = el.dataset.v; rerender();
 /* ================================================================== */
 
 export function renderProgram(arg) {
+  app.ui.progEdit = null;
   withLibrary((lib) => {
     const { source, id } = parseKey(arg);
     const p = programOf(app.state, lib, source, id);

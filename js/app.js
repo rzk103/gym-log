@@ -7,6 +7,7 @@
  *   #paste, #paste/preview  paste from notes → editable preview
  *   #settings, #settings/exercises, #exercise/<id|new>
  *   #programs, #program/b:<id> (built-in) | u:<id> (yours), #template-edit/<id|new>
+ *   #program-edit/<id|new>, #session-edit/<programId>:<sessionId>
  *   #history, #report/<id>, #edit/<id>, #cardio/<id>
  *   #progress, #body
  * Old v1 links (#log, #library, #weight) are redirected.
@@ -24,6 +25,7 @@ import { renderBody } from './screen-body.js';
 import { renderSettings, renderExerciseForm } from './screen-settings.js';
 import { renderPrograms, renderProgram } from './screen-programs.js';
 import { renderTemplateEdit } from './screen-template.js';
+import { renderProgramEdit, renderSessionEdit } from './screen-program-edit.js';
 
 const ROUTES = {
   train: { tab: 'train', title: 'Train', render: renderTrain },
@@ -33,6 +35,8 @@ const ROUTES = {
   programs: { tab: 'train', title: 'Programs', render: renderPrograms },
   program: { tab: 'train', title: 'Program', render: renderProgram },
   'template-edit': { tab: 'train', title: 'Workout template', render: renderTemplateEdit },
+  'program-edit': { tab: 'train', title: 'Edit program', render: renderProgramEdit },
+  'session-edit': { tab: 'train', title: 'Edit session', render: renderSessionEdit },
   history: { tab: 'history', title: 'History', render: renderHistory },
   report: { tab: 'history', title: 'Workout report', render: renderReport },
   edit: { tab: 'history', title: 'Edit workout', render: renderEditSession, full: true },

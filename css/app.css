@@ -779,3 +779,6 @@ button.rep-row:active { background: var(--surface-high); }
 .change-list { padding-left: 18px; margin: var(--space-1) 0 var(--space-2); }
 .sheet-buttons { display: flex; flex-direction: column; gap: var(--space-1); margin-top: var(--space-2); }
 .sheet-buttons .btn-text { align-self: center; min-height: var(--tap-min); }
+.icon-btn:disabled { color: var(--ash); opacity: .5; }
+.rot-row { padding-right: var(--space-1); gap: 0; }
+.rot-row .li-num { margin-right: var(--space-1-5); }
