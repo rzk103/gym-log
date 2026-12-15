@@ -1,0 +1,3750 @@
+{
+  "libraryVersion": 1,
+  "units": "kg",
+  "about": "Built-in program library for Gym Log. Exercises reference keys in `exercises`. Exercises that share a `pattern` are offered as swaps. reps is a number or [min, max]; seconds is used for timed sets; perSide means the reps/seconds are per side; amrapLast means the last set is as many reps as possible; rir = reps in reserve to aim for; rest is in seconds.",
+  "categories": {
+    "gym": "Gym splits",
+    "mobility": "Stretch & mobility",
+    "cardio-support": "For runners & golfers"
+  },
+  "exercises": {
+    "90-90-hip-switch": {
+      "name": "90/90 Hip Switch",
+      "muscles": [
+        "mobility"
+      ],
+      "equipment": "bodyweight",
+      "mode": "reps",
+      "pattern": "mob_hip",
+      "kind": "mobility",
+      "aliases": []
+    },
+    "ab-wheel": {
+      "name": "Ab Wheel Rollout",
+      "muscles": [
+        "core"
+      ],
+      "equipment": "ab wheel",
+      "mode": "reps",
+      "pattern": "anti_extension",
+      "kind": "core",
+      "aliases": []
+    },
+    "arm-circles": {
+      "name": "Arm Circles",
+      "muscles": [
+        "mobility"
+      ],
+      "equipment": "bodyweight",
+      "mode": "reps",
+      "pattern": "mob_shoulder",
+      "kind": "mobility",
+      "aliases": []
+    },
+    "arnold-press": {
+      "name": "Arnold Press",
+      "muscles": [
+        "shoulders"
+      ],
+      "equipment": "dumbbell",
+      "mode": "weight_reps",
+      "pattern": "vertical_press",
+      "kind": "strength",
+      "aliases": []
+    },
+    "assisted-dips": {
+      "name": "Assisted Dips (Machine)",
+      "muscles": [
+        "chest",
+        "triceps"
+      ],
+      "equipment": "machine",
+      "mode": "weight_reps",
+      "pattern": "dip",
+      "kind": "strength",
+      "aliases": []
+    },
+    "assisted-pull-up": {
+      "name": "Assisted Pull-Up (Machine)",
+      "muscles": [
+        "back",
+        "biceps"
+      ],
+      "equipment": "machine",
+      "mode": "weight_reps",
+      "pattern": "vertical_pull",
+      "kind": "strength",
+      "aliases": []
+    },
+    "band-pallof-press": {
+      "name": "Band Pallof Press",
+      "muscles": [
+        "core"
+      ],
+      "equipment": "band",
+      "mode": "reps",
+      "pattern": "anti_rotation",
+      "kind": "core",
+      "aliases": []
+    },
+    "band-pull-apart": {
+      "name": "Band Pull-Apart",
+      "muscles": [
+        "mobility"
+      ],
+      "equipment": "band",
+      "mode": "reps",
+      "pattern": "mob_shoulder",
+      "kind": "mobility",
+      "aliases": []
+    },
+    "barbell-curl": {
+      "name": "Barbell Curl",
+      "muscles": [
+        "biceps"
+      ],
+      "equipment": "barbell",
+      "mode": "weight_reps",
+      "pattern": "curl",
+      "kind": "strength",
+      "aliases": [
+        "BB Curl",
+        "EZ Bar Curl"
+      ]
+    },
+    "barbell-lunge": {
+      "name": "Barbell Lunge",
+      "muscles": [
+        "quads",
+        "glutes"
+      ],
+      "equipment": "barbell",
+      "mode": "weight_reps",
+      "pattern": "lunge",
+      "kind": "strength",
+      "aliases": []
+    },
+    "barbell-row": {
+      "name": "Barbell Row",
+      "muscles": [
+        "back",
+        "biceps"
+      ],
+      "equipment": "barbell",
+      "mode": "weight_reps",
+      "pattern": "horizontal_pull",
+      "kind": "strength",
+      "aliases": [
+        "Bent Over Row",
+        "Bent-Over Barbell Row"
+      ]
+    },
+    "bench-press": {
+      "name": "Bench Press",
+      "muscles": [
+        "chest",
+        "triceps",
+        "shoulders"
+      ],
+      "equipment": "barbell",
+      "mode": "weight_reps",
+      "pattern": "horizontal_press",
+      "kind": "strength",
+      "aliases": [
+        "Barbell Bench Press",
+        "Flat Bench"
+      ]
+    },
+    "bent-knee-calf-raise-db": {
+      "name": "Bent-Knee Calf Raise (Dumbbell)",
+      "muscles": [
+        "calves"
+      ],
+      "equipment": "dumbbell",
+      "mode": "weight_reps",
+      "pattern": "calf_bent",
+      "kind": "strength",
+      "aliases": []
+    },
+    "bent-knee-iron-cross": {
+      "name": "Bent-Knee Iron Cross",
+      "muscles": [
+        "mobility"
+      ],
+      "equipment": "bodyweight",
+      "mode": "reps",
+      "pattern": "mob_spine_rot",
+      "kind": "mobility",
+      "aliases": []
+    },
+    "box-jump": {
+      "name": "Box Jump",
+      "muscles": [
+        "quads",
+        "glutes"
+      ],
+      "equipment": "box",
+      "mode": "reps",
+      "pattern": "plyo_jump",
+      "kind": "plyo",
+      "aliases": []
+    },
+    "bulgarian-split-squat": {
+      "name": "Bulgarian Split Squat",
+      "muscles": [
+        "quads",
+        "glutes"
+      ],
+      "equipment": "dumbbell",
+      "mode": "weight_reps",
+      "pattern": "lunge",
+      "kind": "strength",
+      "aliases": [
+        "BSS",
+        "Rear-Foot-Elevated Split Squat"
+      ]
+    },
+    "cable-crunch": {
+      "name": "Cable Crunch",
+      "muscles": [
+        "core"
+      ],
+      "equipment": "cable",
+      "mode": "weight_reps",
+      "pattern": "trunk_flexion",
+      "kind": "core",
+      "aliases": []
+    },
+    "cable-curl": {
+      "name": "Cable Curl",
+      "muscles": [
+        "biceps"
+      ],
+      "equipment": "cable",
+      "mode": "weight_reps",
+      "pattern": "curl",
+      "kind": "strength",
+      "aliases": []
+    },
+    "cable-fly": {
+      "name": "Cable Fly",
+      "muscles": [
+        "chest"
+      ],
+      "equipment": "cable",
+      "mode": "weight_reps",
+      "pattern": "chest_fly",
+      "kind": "strength",
+      "aliases": [
+        "Cable Crossover"
+      ]
+    },
+    "cable-lateral-raise": {
+      "name": "Cable Lateral Raise",
+      "muscles": [
+        "shoulders"
+      ],
+      "equipment": "cable",
+      "mode": "weight_reps",
+      "pattern": "lateral_raise",
+      "kind": "strength",
+      "aliases": []
+    },
+    "calf-press": {
+      "name": "Calf Press (Leg Press)",
+      "muscles": [
+        "calves"
+      ],
+      "equipment": "machine",
+      "mode": "weight_reps",
+      "pattern": "calf_straight",
+      "kind": "strength",
+      "aliases": [
+        "Leg Press Calf Raise"
+      ]
+    },
+    "calf-wall-stretch": {
+      "name": "Calf Stretch at Wall",
+      "muscles": [
+        "mobility"
+      ],
+      "equipment": "bodyweight",
+      "mode": "time",
+      "pattern": "stretch_calf",
+      "kind": "mobility",
+      "aliases": []
+    },
+    "cat-cow": {
+      "name": "Cat-Cow",
+      "muscles": [
+        "mobility"
+      ],
+      "equipment": "bodyweight",
+      "mode": "reps",
+      "pattern": "mob_spine",
+      "kind": "mobility",
+      "aliases": []
+    },
+    "chest-supported-row": {
+      "name": "Chest-Supported Row",
+      "muscles": [
+        "back",
+        "biceps"
+      ],
+      "equipment": "machine",
+      "mode": "weight_reps",
+      "pattern": "horizontal_pull",
+      "kind": "strength",
+      "aliases": []
+    },
+    "childs-pose": {
+      "name": "Child's Pose",
+      "muscles": [
+        "mobility"
+      ],
+      "equipment": "bodyweight",
+      "mode": "time",
+      "pattern": "stretch_back",
+      "kind": "mobility",
+      "aliases": []
+    },
+    "chin-tuck": {
+      "name": "Chin Tuck",
+      "muscles": [
+        "mobility"
+      ],
+      "equipment": "bodyweight",
+      "mode": "reps",
+      "pattern": "mob_neck",
+      "kind": "mobility",
+      "aliases": []
+    },
+    "chin-up": {
+      "name": "Chin-Up",
+      "muscles": [
+        "back",
+        "biceps"
+      ],
+      "equipment": "bodyweight",
+      "mode": "reps",
+      "pattern": "vertical_pull",
+      "kind": "strength",
+      "aliases": [
+        "Chin Up",
+        "Chinup"
+      ]
+    },
+    "close-grip-bench": {
+      "name": "Close-Grip Bench Press",
+      "muscles": [
+        "triceps",
+        "chest"
+      ],
+      "equipment": "barbell",
+      "mode": "weight_reps",
+      "pattern": "triceps_compound",
+      "kind": "strength",
+      "aliases": [
+        "Close Grip Bench"
+      ]
+    },
+    "club-torso-rotation": {
+      "name": "Torso Rotation with Club",
+      "muscles": [
+        "mobility"
+      ],
+      "equipment": "golf club",
+      "mode": "reps",
+      "pattern": "mob_spine_rot",
+      "kind": "mobility",
+      "aliases": []
+    },
+    "copenhagen-plank": {
+      "name": "Copenhagen Plank",
+      "muscles": [
+        "core",
+        "adductors"
+      ],
+      "equipment": "bench",
+      "mode": "time",
+      "pattern": "adductor",
+      "kind": "core",
+      "aliases": []
+    },
+    "cossack-squat": {
+      "name": "Cossack Squat",
+      "muscles": [
+        "mobility"
+      ],
+      "equipment": "bodyweight",
+      "mode": "reps",
+      "pattern": "mob_adductor",
+      "kind": "mobility",
+      "aliases": []
+    },
+    "cross-body-shoulder": {
+      "name": "Cross-Body Shoulder Stretch",
+      "muscles": [
+        "mobility"
+      ],
+      "equipment": "bodyweight",
+      "mode": "time",
+      "pattern": "stretch_shoulder",
+      "kind": "mobility",
+      "aliases": []
+    },
+    "crunch": {
+      "name": "Crunch",
+      "muscles": [
+        "core"
+      ],
+      "equipment": "bodyweight",
+      "mode": "reps",
+      "pattern": "trunk_flexion",
+      "kind": "core",
+      "aliases": []
+    },
+    "db-bench-press": {
+      "name": "Dumbbell Bench Press",
+      "muscles": [
+        "chest",
+        "triceps"
+      ],
+      "equipment": "dumbbell",
+      "mode": "weight_reps",
+      "pattern": "horizontal_press",
+      "kind": "strength",
+      "aliases": [
+        "DB Bench Press"
+      ]
+    },
+    "db-curl": {
+      "name": "Dumbbell Curl",
+      "muscles": [
+        "biceps"
+      ],
+      "equipment": "dumbbell",
+      "mode": "weight_reps",
+      "pattern": "curl",
+      "kind": "strength",
+      "aliases": [
+        "Bicep Curl",
+        "DB Curl"
+      ]
+    },
+    "db-fly": {
+      "name": "Dumbbell Fly",
+      "muscles": [
+        "chest"
+      ],
+      "equipment": "dumbbell",
+      "mode": "weight_reps",
+      "pattern": "chest_fly",
+      "kind": "strength",
+      "aliases": [
+        "DB Fly",
+        "Flat Dumbbell Flye"
+      ]
+    },
+    "db-pullover": {
+      "name": "Dumbbell Pullover",
+      "muscles": [
+        "back",
+        "chest"
+      ],
+      "equipment": "dumbbell",
+      "mode": "weight_reps",
+      "pattern": "pullover",
+      "kind": "strength",
+      "aliases": []
+    },
+    "db-rdl": {
+      "name": "Dumbbell Romanian Deadlift",
+      "muscles": [
+        "hamstrings",
+        "glutes"
+      ],
+      "equipment": "dumbbell",
+      "mode": "weight_reps",
+      "pattern": "hinge",
+      "kind": "strength",
+      "aliases": [
+        "DB RDL"
+      ]
+    },
+    "db-row": {
+      "name": "One-Arm Dumbbell Row",
+      "muscles": [
+        "back",
+        "biceps"
+      ],
+      "equipment": "dumbbell",
+      "mode": "weight_reps",
+      "pattern": "horizontal_pull",
+      "kind": "strength",
+      "aliases": [
+        "Dumbbell Row",
+        "DB Row"
+      ]
+    },
+    "db-shoulder-press": {
+      "name": "Seated Dumbbell Shoulder Press",
+      "muscles": [
+        "shoulders",
+        "triceps"
+      ],
+      "equipment": "dumbbell",
+      "mode": "weight_reps",
+      "pattern": "vertical_press",
+      "kind": "strength",
+      "aliases": [
+        "DB Shoulder Press"
+      ]
+    },
+    "db-shrug": {
+      "name": "Dumbbell Shrug",
+      "muscles": [
+        "back"
+      ],
+      "equipment": "dumbbell",
+      "mode": "weight_reps",
+      "pattern": "shrug",
+      "kind": "strength",
+      "aliases": []
+    },
+    "dead-bug": {
+      "name": "Dead Bug",
+      "muscles": [
+        "core"
+      ],
+      "equipment": "bodyweight",
+      "mode": "reps",
+      "pattern": "anti_extension",
+      "kind": "core",
+      "aliases": []
+    },
+    "deadlift": {
+      "name": "Deadlift",
+      "muscles": [
+        "hamstrings",
+        "glutes",
+        "back"
+      ],
+      "equipment": "barbell",
+      "mode": "weight_reps",
+      "pattern": "hinge_heavy",
+      "kind": "strength",
+      "aliases": [
+        "Barbell Deadlift",
+        "Conventional Deadlift"
+      ]
+    },
+    "diamond-push-up": {
+      "name": "Diamond Push-Up",
+      "muscles": [
+        "triceps",
+        "chest"
+      ],
+      "equipment": "bodyweight",
+      "mode": "reps",
+      "pattern": "triceps_compound",
+      "kind": "strength",
+      "aliases": []
+    },
+    "dips": {
+      "name": "Dips",
+      "muscles": [
+        "chest",
+        "triceps"
+      ],
+      "equipment": "bodyweight",
+      "mode": "reps",
+      "pattern": "dip",
+      "kind": "strength",
+      "aliases": [
+        "Chest Dips",
+        "Parallel Bar Dip"
+      ]
+    },
+    "doorway-pec-stretch": {
+      "name": "Doorway Chest Stretch",
+      "muscles": [
+        "mobility"
+      ],
+      "equipment": "bodyweight",
+      "mode": "time",
+      "pattern": "stretch_chest",
+      "kind": "mobility",
+      "aliases": []
+    },
+    "face-pull": {
+      "name": "Face Pull",
+      "muscles": [
+        "shoulders",
+        "back"
+      ],
+      "equipment": "cable",
+      "mode": "weight_reps",
+      "pattern": "rear_delt",
+      "kind": "strength",
+      "aliases": []
+    },
+    "figure-4-stretch": {
+      "name": "Figure-4 Glute Stretch",
+      "muscles": [
+        "mobility"
+      ],
+      "equipment": "bodyweight",
+      "mode": "time",
+      "pattern": "stretch_glute",
+      "kind": "mobility",
+      "aliases": []
+    },
+    "fire-hydrant-circles": {
+      "name": "Fire Hydrant Circles",
+      "muscles": [
+        "mobility"
+      ],
+      "equipment": "bodyweight",
+      "mode": "reps",
+      "pattern": "mob_hip",
+      "kind": "mobility",
+      "aliases": []
+    },
+    "foam-roll-adductors": {
+      "name": "Foam Roll Adductors",
+      "muscles": [
+        "mobility"
+      ],
+      "equipment": "foam roller",
+      "mode": "reps",
+      "pattern": "smr_thigh",
+      "kind": "mobility",
+      "aliases": []
+    },
+    "foam-roll-outer-thigh": {
+      "name": "Foam Roll Outer Thigh",
+      "muscles": [
+        "mobility"
+      ],
+      "equipment": "foam roller",
+      "mode": "reps",
+      "pattern": "smr_thigh",
+      "kind": "mobility",
+      "aliases": [
+        "Foam Roll IT Band"
+      ]
+    },
+    "front-squat": {
+      "name": "Front Squat",
+      "muscles": [
+        "quads",
+        "glutes"
+      ],
+      "equipment": "barbell",
+      "mode": "weight_reps",
+      "pattern": "squat",
+      "kind": "strength",
+      "aliases": []
+    },
+    "glute-ball-release": {
+      "name": "Glute Release (Ball)",
+      "muscles": [
+        "mobility"
+      ],
+      "equipment": "lacrosse ball",
+      "mode": "time",
+      "pattern": "smr_glute",
+      "kind": "mobility",
+      "aliases": []
+    },
+    "glute-bridge-sl": {
+      "name": "Single-Leg Glute Bridge",
+      "muscles": [
+        "glutes",
+        "hamstrings"
+      ],
+      "equipment": "bodyweight",
+      "mode": "reps",
+      "pattern": "hip_thrust",
+      "kind": "strength",
+      "aliases": []
+    },
+    "goblet-squat": {
+      "name": "Goblet Squat",
+      "muscles": [
+        "quads",
+        "glutes"
+      ],
+      "equipment": "dumbbell",
+      "mode": "weight_reps",
+      "pattern": "squat",
+      "kind": "strength",
+      "aliases": []
+    },
+    "good-morning": {
+      "name": "Good Morning",
+      "muscles": [
+        "hamstrings",
+        "back"
+      ],
+      "equipment": "barbell",
+      "mode": "weight_reps",
+      "pattern": "hinge",
+      "kind": "strength",
+      "aliases": []
+    },
+    "hack-squat": {
+      "name": "Hack Squat",
+      "muscles": [
+        "quads",
+        "glutes"
+      ],
+      "equipment": "machine",
+      "mode": "weight_reps",
+      "pattern": "squat_machine",
+      "kind": "strength",
+      "aliases": []
+    },
+    "half-kneeling-hip-flexor": {
+      "name": "Half-Kneeling Hip Flexor Stretch",
+      "muscles": [
+        "mobility"
+      ],
+      "equipment": "bodyweight",
+      "mode": "time",
+      "pattern": "stretch_hip_flexor",
+      "kind": "mobility",
+      "aliases": []
+    },
+    "half-kneeling-t-rotation": {
+      "name": "Half-Kneeling Thoracic Rotation",
+      "muscles": [
+        "mobility"
+      ],
+      "equipment": "bodyweight",
+      "mode": "reps",
+      "pattern": "mob_spine_rot",
+      "kind": "mobility",
+      "aliases": []
+    },
+    "half-swings": {
+      "name": "Half Swings",
+      "muscles": [
+        "mobility"
+      ],
+      "equipment": "golf club",
+      "mode": "reps",
+      "pattern": "golf_swing",
+      "kind": "mobility",
+      "aliases": []
+    },
+    "hammer-curl": {
+      "name": "Hammer Curl",
+      "muscles": [
+        "biceps"
+      ],
+      "equipment": "dumbbell",
+      "mode": "weight_reps",
+      "pattern": "curl",
+      "kind": "strength",
+      "aliases": []
+    },
+    "hamstring-stretch": {
+      "name": "Lying Hamstring Stretch (Strap)",
+      "muscles": [
+        "mobility"
+      ],
+      "equipment": "strap",
+      "mode": "time",
+      "pattern": "stretch_hamstring",
+      "kind": "mobility",
+      "aliases": []
+    },
+    "hanging-leg-raise": {
+      "name": "Hanging Leg Raise",
+      "muscles": [
+        "core"
+      ],
+      "equipment": "bodyweight",
+      "mode": "reps",
+      "pattern": "trunk_flexion",
+      "kind": "core",
+      "aliases": []
+    },
+    "hex-bar-deadlift": {
+      "name": "Hex Bar Deadlift",
+      "muscles": [
+        "quads",
+        "glutes",
+        "hamstrings",
+        "back"
+      ],
+      "equipment": "hex bar",
+      "mode": "weight_reps",
+      "pattern": "hinge_heavy",
+      "kind": "strength",
+      "aliases": [
+        "Trap Bar Deadlift",
+        "Hex Bar"
+      ]
+    },
+    "hip-thrust": {
+      "name": "Barbell Hip Thrust",
+      "muscles": [
+        "glutes",
+        "hamstrings"
+      ],
+      "equipment": "barbell",
+      "mode": "weight_reps",
+      "pattern": "hip_thrust",
+      "kind": "strength",
+      "aliases": [
+        "Hip Thrust"
+      ]
+    },
+    "incline-bench-press": {
+      "name": "Incline Bench Press",
+      "muscles": [
+        "chest",
+        "shoulders"
+      ],
+      "equipment": "barbell",
+      "mode": "weight_reps",
+      "pattern": "incline_press",
+      "kind": "strength",
+      "aliases": [
+        "Incline Barbell Bench Press"
+      ]
+    },
+    "incline-db-curl": {
+      "name": "Incline Dumbbell Curl",
+      "muscles": [
+        "biceps"
+      ],
+      "equipment": "dumbbell",
+      "mode": "weight_reps",
+      "pattern": "curl",
+      "kind": "strength",
+      "aliases": [
+        "Seated Incline Dumbbell Curl",
+        "Incline Curl"
+      ]
+    },
+    "incline-db-press": {
+      "name": "Incline Dumbbell Press",
+      "muscles": [
+        "chest",
+        "shoulders"
+      ],
+      "equipment": "dumbbell",
+      "mode": "weight_reps",
+      "pattern": "incline_press",
+      "kind": "strength",
+      "aliases": [
+        "Incline DB Press",
+        "Incline Dumbbell Bench Press"
+      ]
+    },
+    "incline-machine-press": {
+      "name": "Incline Machine Press",
+      "muscles": [
+        "chest",
+        "shoulders"
+      ],
+      "equipment": "machine",
+      "mode": "weight_reps",
+      "pattern": "incline_press",
+      "kind": "strength",
+      "aliases": []
+    },
+    "jump-rope": {
+      "name": "Jump Rope",
+      "muscles": [
+        "calves"
+      ],
+      "equipment": "rope",
+      "mode": "time",
+      "pattern": "plyo_ankle",
+      "kind": "plyo",
+      "aliases": []
+    },
+    "kb-single-leg-rdl": {
+      "name": "Kettlebell Single-Leg RDL",
+      "muscles": [
+        "hamstrings",
+        "glutes"
+      ],
+      "equipment": "kettlebell",
+      "mode": "weight_reps",
+      "pattern": "hinge_unilateral",
+      "kind": "strength",
+      "aliases": []
+    },
+    "kneeling-lat-stretch": {
+      "name": "Kneeling Lat Stretch (Bench)",
+      "muscles": [
+        "mobility"
+      ],
+      "equipment": "bench",
+      "mode": "time",
+      "pattern": "stretch_lat",
+      "kind": "mobility",
+      "aliases": []
+    },
+    "lat-pulldown": {
+      "name": "Lat Pulldown",
+      "muscles": [
+        "back",
+        "biceps"
+      ],
+      "equipment": "cable",
+      "mode": "weight_reps",
+      "pattern": "vertical_pull",
+      "kind": "strength",
+      "aliases": [
+        "Lat Pull Down",
+        "Pulldown"
+      ]
+    },
+    "lateral-raise": {
+      "name": "Lateral Raise",
+      "muscles": [
+        "shoulders"
+      ],
+      "equipment": "dumbbell",
+      "mode": "weight_reps",
+      "pattern": "lateral_raise",
+      "kind": "strength",
+      "aliases": [
+        "Dumbbell Lateral Raise",
+        "Side Raise"
+      ]
+    },
+    "leg-curl-lying": {
+      "name": "Lying Leg Curl",
+      "muscles": [
+        "hamstrings"
+      ],
+      "equipment": "machine",
+      "mode": "weight_reps",
+      "pattern": "knee_flexion",
+      "kind": "strength",
+      "aliases": []
+    },
+    "leg-curl-seated": {
+      "name": "Seated Leg Curl",
+      "muscles": [
+        "hamstrings"
+      ],
+      "equipment": "machine",
+      "mode": "weight_reps",
+      "pattern": "knee_flexion",
+      "kind": "strength",
+      "aliases": [
+        "Leg Curl"
+      ]
+    },
+    "leg-extension": {
+      "name": "Leg Extension",
+      "muscles": [
+        "quads"
+      ],
+      "equipment": "machine",
+      "mode": "weight_reps",
+      "pattern": "knee_extension",
+      "kind": "strength",
+      "aliases": []
+    },
+    "leg-press": {
+      "name": "Leg Press",
+      "muscles": [
+        "quads",
+        "glutes"
+      ],
+      "equipment": "machine",
+      "mode": "weight_reps",
+      "pattern": "squat_machine",
+      "kind": "strength",
+      "aliases": []
+    },
+    "leg-swing": {
+      "name": "Leg Swings",
+      "muscles": [
+        "mobility"
+      ],
+      "equipment": "bodyweight",
+      "mode": "reps",
+      "pattern": "mob_hip",
+      "kind": "mobility",
+      "aliases": []
+    },
+    "lunge-with-rotation": {
+      "name": "Lunge with Rotation",
+      "muscles": [
+        "mobility"
+      ],
+      "equipment": "bodyweight",
+      "mode": "reps",
+      "pattern": "mob_full",
+      "kind": "mobility",
+      "aliases": []
+    },
+    "machine-chest-press": {
+      "name": "Machine Chest Press",
+      "muscles": [
+        "chest",
+        "triceps"
+      ],
+      "equipment": "machine",
+      "mode": "weight_reps",
+      "pattern": "horizontal_press",
+      "kind": "strength",
+      "aliases": [
+        "Chest Press"
+      ]
+    },
+    "machine-shoulder-press": {
+      "name": "Machine Shoulder Press",
+      "muscles": [
+        "shoulders",
+        "triceps"
+      ],
+      "equipment": "machine",
+      "mode": "weight_reps",
+      "pattern": "vertical_press",
+      "kind": "strength",
+      "aliases": []
+    },
+    "med-ball-rotational-throw": {
+      "name": "Med Ball Rotational Throw",
+      "muscles": [
+        "core"
+      ],
+      "equipment": "medicine ball",
+      "mode": "reps",
+      "pattern": "rotation",
+      "kind": "plyo",
+      "aliases": []
+    },
+    "mountain-climber": {
+      "name": "Mountain Climber",
+      "muscles": [
+        "mobility"
+      ],
+      "equipment": "bodyweight",
+      "mode": "reps",
+      "pattern": "mob_hip_flexor_dyn",
+      "kind": "mobility",
+      "aliases": []
+    },
+    "nordic-curl": {
+      "name": "Nordic Hamstring Curl",
+      "muscles": [
+        "hamstrings"
+      ],
+      "equipment": "bodyweight",
+      "mode": "reps",
+      "pattern": "knee_flexion",
+      "kind": "strength",
+      "aliases": [
+        "Nordic Curl"
+      ]
+    },
+    "ohp": {
+      "name": "Overhead Press",
+      "muscles": [
+        "shoulders",
+        "triceps"
+      ],
+      "equipment": "barbell",
+      "mode": "weight_reps",
+      "pattern": "vertical_press",
+      "kind": "strength",
+      "aliases": [
+        "OHP",
+        "Military Press",
+        "Barbell Overhead Press"
+      ]
+    },
+    "open-book": {
+      "name": "Open Book",
+      "muscles": [
+        "mobility"
+      ],
+      "equipment": "bodyweight",
+      "mode": "reps",
+      "pattern": "mob_spine_rot",
+      "kind": "mobility",
+      "aliases": [
+        "Thoracic Open Book"
+      ]
+    },
+    "overhead-triceps-ext": {
+      "name": "Overhead Triceps Extension",
+      "muscles": [
+        "triceps"
+      ],
+      "equipment": "cable",
+      "mode": "weight_reps",
+      "pattern": "triceps_isolation",
+      "kind": "strength",
+      "aliases": [
+        "Cable Tricep Extension",
+        "Overhead Extension",
+        "Triceps Extension"
+      ]
+    },
+    "pallof-press": {
+      "name": "Pallof Press",
+      "muscles": [
+        "core"
+      ],
+      "equipment": "cable",
+      "mode": "reps",
+      "pattern": "anti_rotation",
+      "kind": "core",
+      "aliases": []
+    },
+    "pec-deck": {
+      "name": "Pec Deck",
+      "muscles": [
+        "chest"
+      ],
+      "equipment": "machine",
+      "mode": "weight_reps",
+      "pattern": "chest_fly",
+      "kind": "strength",
+      "aliases": [
+        "Machine Fly"
+      ]
+    },
+    "plank": {
+      "name": "Plank",
+      "muscles": [
+        "core"
+      ],
+      "equipment": "bodyweight",
+      "mode": "time",
+      "pattern": "anti_extension",
+      "kind": "core",
+      "aliases": []
+    },
+    "pogo-jumps": {
+      "name": "Pogo Jumps",
+      "muscles": [
+        "calves"
+      ],
+      "equipment": "bodyweight",
+      "mode": "reps",
+      "pattern": "plyo_ankle",
+      "kind": "plyo",
+      "aliases": []
+    },
+    "preacher-curl": {
+      "name": "Preacher Curl",
+      "muscles": [
+        "biceps"
+      ],
+      "equipment": "ez bar",
+      "mode": "weight_reps",
+      "pattern": "curl",
+      "kind": "strength",
+      "aliases": []
+    },
+    "pull-up": {
+      "name": "Pull-Up",
+      "muscles": [
+        "back",
+        "biceps"
+      ],
+      "equipment": "bodyweight",
+      "mode": "reps",
+      "pattern": "vertical_pull",
+      "kind": "strength",
+      "aliases": [
+        "Pull Up",
+        "Pullup"
+      ]
+    },
+    "push-up": {
+      "name": "Push-Up",
+      "muscles": [
+        "chest",
+        "triceps"
+      ],
+      "equipment": "bodyweight",
+      "mode": "reps",
+      "pattern": "horizontal_press",
+      "kind": "strength",
+      "aliases": [
+        "Push Up",
+        "Pushup"
+      ]
+    },
+    "quad-stretch": {
+      "name": "Standing Quad Stretch",
+      "muscles": [
+        "mobility"
+      ],
+      "equipment": "bodyweight",
+      "mode": "time",
+      "pattern": "stretch_quad",
+      "kind": "mobility",
+      "aliases": []
+    },
+    "rdl": {
+      "name": "Romanian Deadlift",
+      "muscles": [
+        "hamstrings",
+        "glutes"
+      ],
+      "equipment": "barbell",
+      "mode": "weight_reps",
+      "pattern": "hinge",
+      "kind": "strength",
+      "aliases": [
+        "RDL",
+        "Barbell RDL"
+      ]
+    },
+    "rear-delt-fly": {
+      "name": "Rear Delt Fly",
+      "muscles": [
+        "shoulders",
+        "back"
+      ],
+      "equipment": "dumbbell",
+      "mode": "weight_reps",
+      "pattern": "rear_delt",
+      "kind": "strength",
+      "aliases": [
+        "Reverse Fly"
+      ]
+    },
+    "reverse-crunch": {
+      "name": "Reverse Crunch",
+      "muscles": [
+        "core"
+      ],
+      "equipment": "bodyweight",
+      "mode": "reps",
+      "pattern": "trunk_flexion",
+      "kind": "core",
+      "aliases": []
+    },
+    "reverse-lunge": {
+      "name": "Reverse Lunge",
+      "muscles": [
+        "quads",
+        "glutes"
+      ],
+      "equipment": "dumbbell",
+      "mode": "weight_reps",
+      "pattern": "lunge",
+      "kind": "strength",
+      "aliases": []
+    },
+    "reverse-nordic": {
+      "name": "Reverse Nordic",
+      "muscles": [
+        "quads"
+      ],
+      "equipment": "bodyweight",
+      "mode": "reps",
+      "pattern": "knee_extension",
+      "kind": "strength",
+      "aliases": []
+    },
+    "reverse-pec-deck": {
+      "name": "Reverse Pec Deck",
+      "muscles": [
+        "shoulders",
+        "back"
+      ],
+      "equipment": "machine",
+      "mode": "weight_reps",
+      "pattern": "rear_delt",
+      "kind": "strength",
+      "aliases": []
+    },
+    "rfe-hip-flexor": {
+      "name": "Rear-Foot-Elevated Hip Flexor Stretch",
+      "muscles": [
+        "mobility"
+      ],
+      "equipment": "bench",
+      "mode": "time",
+      "pattern": "stretch_hip_flexor",
+      "kind": "mobility",
+      "aliases": []
+    },
+    "rocking-frog": {
+      "name": "Rocking Frog",
+      "muscles": [
+        "mobility"
+      ],
+      "equipment": "bodyweight",
+      "mode": "reps",
+      "pattern": "mob_adductor",
+      "kind": "mobility",
+      "aliases": []
+    },
+    "rollover-v-sit": {
+      "name": "Roll-Over into V-Sit",
+      "muscles": [
+        "mobility"
+      ],
+      "equipment": "bodyweight",
+      "mode": "reps",
+      "pattern": "mob_hamstring",
+      "kind": "mobility",
+      "aliases": []
+    },
+    "seated-cable-row": {
+      "name": "Seated Cable Row",
+      "muscles": [
+        "back",
+        "biceps"
+      ],
+      "equipment": "cable",
+      "mode": "weight_reps",
+      "pattern": "horizontal_pull",
+      "kind": "strength",
+      "aliases": [
+        "Cable Row",
+        "Seated Row"
+      ]
+    },
+    "seated-calf-raise": {
+      "name": "Seated Calf Raise",
+      "muscles": [
+        "calves"
+      ],
+      "equipment": "machine",
+      "mode": "weight_reps",
+      "pattern": "calf_bent",
+      "kind": "strength",
+      "aliases": []
+    },
+    "seated-piriformis": {
+      "name": "Seated Piriformis Stretch",
+      "muscles": [
+        "mobility"
+      ],
+      "equipment": "bodyweight",
+      "mode": "time",
+      "pattern": "stretch_glute",
+      "kind": "mobility",
+      "aliases": []
+    },
+    "shrug": {
+      "name": "Barbell Shrug",
+      "muscles": [
+        "back"
+      ],
+      "equipment": "barbell",
+      "mode": "weight_reps",
+      "pattern": "shrug",
+      "kind": "strength",
+      "aliases": [
+        "Shrugs"
+      ]
+    },
+    "side-lying-adduction": {
+      "name": "Side-Lying Hip Adduction",
+      "muscles": [
+        "adductors"
+      ],
+      "equipment": "bodyweight",
+      "mode": "reps",
+      "pattern": "adductor",
+      "kind": "core",
+      "aliases": []
+    },
+    "side-plank": {
+      "name": "Side Plank",
+      "muscles": [
+        "core"
+      ],
+      "equipment": "bodyweight",
+      "mode": "time",
+      "pattern": "anti_lateral",
+      "kind": "core",
+      "aliases": []
+    },
+    "single-leg-rdl": {
+      "name": "Single-Leg RDL",
+      "muscles": [
+        "hamstrings",
+        "glutes"
+      ],
+      "equipment": "dumbbell",
+      "mode": "weight_reps",
+      "pattern": "hinge_unilateral",
+      "kind": "strength",
+      "aliases": [
+        "Single Leg Romanian Deadlift"
+      ]
+    },
+    "skullcrusher": {
+      "name": "Skullcrusher",
+      "muscles": [
+        "triceps"
+      ],
+      "equipment": "ez bar",
+      "mode": "weight_reps",
+      "pattern": "triceps_isolation",
+      "kind": "strength",
+      "aliases": [
+        "Skull Crusher",
+        "Lying Triceps Extension"
+      ]
+    },
+    "sl-calf-raise": {
+      "name": "Single-Leg Calf Raise",
+      "muscles": [
+        "calves"
+      ],
+      "equipment": "dumbbell",
+      "mode": "weight_reps",
+      "pattern": "calf_straight",
+      "kind": "strength",
+      "aliases": []
+    },
+    "squat": {
+      "name": "Back Squat",
+      "muscles": [
+        "quads",
+        "glutes"
+      ],
+      "equipment": "barbell",
+      "mode": "weight_reps",
+      "pattern": "squat",
+      "kind": "strength",
+      "aliases": [
+        "Squat",
+        "Barbell Squat"
+      ]
+    },
+    "squat-jump": {
+      "name": "Squat Jump",
+      "muscles": [
+        "quads",
+        "glutes"
+      ],
+      "equipment": "bodyweight",
+      "mode": "reps",
+      "pattern": "plyo_jump",
+      "kind": "plyo",
+      "aliases": []
+    },
+    "standing-calf-raise": {
+      "name": "Standing Calf Raise",
+      "muscles": [
+        "calves"
+      ],
+      "equipment": "machine",
+      "mode": "weight_reps",
+      "pattern": "calf_straight",
+      "kind": "strength",
+      "aliases": [
+        "Calf Raise"
+      ]
+    },
+    "step-up": {
+      "name": "Step-Up",
+      "muscles": [
+        "quads",
+        "glutes"
+      ],
+      "equipment": "dumbbell",
+      "mode": "weight_reps",
+      "pattern": "lunge",
+      "kind": "strength",
+      "aliases": [
+        "Dumbbell Step Up"
+      ]
+    },
+    "stiff-leg-deadlift": {
+      "name": "Stiff-Leg Deadlift",
+      "muscles": [
+        "hamstrings",
+        "glutes"
+      ],
+      "equipment": "barbell",
+      "mode": "weight_reps",
+      "pattern": "hinge",
+      "kind": "strength",
+      "aliases": [
+        "Stiff Leg Deadlift",
+        "SLDL"
+      ]
+    },
+    "straight-arm-pulldown": {
+      "name": "Straight-Arm Pulldown",
+      "muscles": [
+        "back"
+      ],
+      "equipment": "cable",
+      "mode": "weight_reps",
+      "pattern": "pullover",
+      "kind": "strength",
+      "aliases": []
+    },
+    "suitcase-carry": {
+      "name": "Suitcase Carry",
+      "muscles": [
+        "core"
+      ],
+      "equipment": "dumbbell",
+      "mode": "time",
+      "pattern": "anti_lateral",
+      "kind": "core",
+      "aliases": []
+    },
+    "t-bar-row": {
+      "name": "T-Bar Row",
+      "muscles": [
+        "back",
+        "biceps"
+      ],
+      "equipment": "barbell",
+      "mode": "weight_reps",
+      "pattern": "horizontal_pull",
+      "kind": "strength",
+      "aliases": []
+    },
+    "t-spine-extension-roller": {
+      "name": "Thoracic Extension on Foam Roller",
+      "muscles": [
+        "mobility"
+      ],
+      "equipment": "foam roller",
+      "mode": "reps",
+      "pattern": "mob_spine",
+      "kind": "mobility",
+      "aliases": []
+    },
+    "thread-the-needle": {
+      "name": "Thread the Needle",
+      "muscles": [
+        "mobility"
+      ],
+      "equipment": "bodyweight",
+      "mode": "reps",
+      "pattern": "mob_spine_rot",
+      "kind": "mobility",
+      "aliases": []
+    },
+    "triceps-pushdown": {
+      "name": "Triceps Pushdown",
+      "muscles": [
+        "triceps"
+      ],
+      "equipment": "cable",
+      "mode": "weight_reps",
+      "pattern": "triceps_isolation",
+      "kind": "strength",
+      "aliases": [
+        "Tricep Pushdown",
+        "Cable Pushdown"
+      ]
+    },
+    "upright-row": {
+      "name": "Upright Row",
+      "muscles": [
+        "shoulders",
+        "back"
+      ],
+      "equipment": "barbell",
+      "mode": "weight_reps",
+      "pattern": "lateral_raise",
+      "kind": "strength",
+      "aliases": [
+        "Barbell Upright Row"
+      ]
+    },
+    "walking-lunge": {
+      "name": "Walking Lunge",
+      "muscles": [
+        "quads",
+        "glutes"
+      ],
+      "equipment": "dumbbell",
+      "mode": "weight_reps",
+      "pattern": "lunge",
+      "kind": "strength",
+      "aliases": [
+        "Dumbbell Walking Lunge"
+      ]
+    },
+    "wall-slide": {
+      "name": "Wall Slide",
+      "muscles": [
+        "mobility"
+      ],
+      "equipment": "bodyweight",
+      "mode": "reps",
+      "pattern": "mob_shoulder",
+      "kind": "mobility",
+      "aliases": []
+    },
+    "woodchop": {
+      "name": "Cable Woodchop",
+      "muscles": [
+        "core"
+      ],
+      "equipment": "cable",
+      "mode": "reps",
+      "pattern": "rotation",
+      "kind": "core",
+      "aliases": [
+        "Woodchop"
+      ]
+    },
+    "worlds-greatest-stretch": {
+      "name": "World's Greatest Stretch",
+      "muscles": [
+        "mobility"
+      ],
+      "equipment": "bodyweight",
+      "mode": "reps",
+      "pattern": "mob_full",
+      "kind": "mobility",
+      "aliases": []
+    }
+  },
+  "programs": [
+    {
+      "id": "reddit-ppl",
+      "name": "Push Pull Legs (Reddit PPL)",
+      "short": "PPL",
+      "category": "gym",
+      "level": "beginner–intermediate",
+      "daysPerWeek": 6,
+      "minutesPerSession": 60,
+      "goal": "Muscle and strength",
+      "summary": "Six days a week: pull, push and legs, twice each. Each push and pull day opens with one heavy barbell lift for 5s, and the last set goes to as many reps as you can. Accessory work follows in higher rep ranges.",
+      "howToProgress": [
+        "Main lifts: when you complete all sets, add 2.5 kg next time (deadlift: 5 kg).",
+        "Accessories: stay at the same weight and add reps until every set hits the top of the range, then add the smallest weight step and go back to the bottom.",
+        "Missed the reps 3 sessions in a row on a lift: drop that lift by 10 % and build back up.",
+        "Never go to the AMRAP set on bench and overhead press on the same day."
+      ],
+      "warmup": "Before each main lift: empty bar × 10, 50 % × 10, 75 % × 5, 90 % × 3.",
+      "notes": [
+        "Pull days alternate deadlift and barbell row; push days alternate bench and overhead press.",
+        "Can run as 3 days (Pull, Push, Legs) if 6 is too many."
+      ],
+      "source": {
+        "label": "/u/Metallicadpa, r/Fitness (2015), as written up by Liftosaur",
+        "url": "https://www.liftosaur.com/programs/metallicadpappl"
+      },
+      "rotation": [
+        "pull-a",
+        "push-a",
+        "legs",
+        "pull-b",
+        "push-b",
+        "legs"
+      ],
+      "week": [
+        "pull-a",
+        "push-a",
+        "legs",
+        "pull-b",
+        "push-b",
+        "legs",
+        null
+      ],
+      "sessions": [
+        {
+          "id": "pull-a",
+          "name": "Pull A · Deadlift",
+          "type": "strength",
+          "focus": "Back, rear delts, biceps",
+          "minutes": 60,
+          "exercises": [
+            {
+              "ex": "deadlift",
+              "sets": 1,
+              "reps": 5,
+              "rest": 180,
+              "amrapLast": true,
+              "note": "One set of 5+ after warm-ups."
+            },
+            {
+              "ex": "lat-pulldown",
+              "sets": 3,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 90,
+              "note": "Pull-ups or chin-ups are a fine swap."
+            },
+            {
+              "ex": "seated-cable-row",
+              "sets": 3,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 90
+            },
+            {
+              "ex": "face-pull",
+              "sets": 5,
+              "reps": [
+                15,
+                20
+              ],
+              "rest": 60
+            },
+            {
+              "ex": "hammer-curl",
+              "sets": 4,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 60
+            },
+            {
+              "ex": "db-curl",
+              "sets": 4,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 60
+            }
+          ]
+        },
+        {
+          "id": "pull-b",
+          "name": "Pull B · Row",
+          "type": "strength",
+          "focus": "Back, rear delts, biceps",
+          "minutes": 60,
+          "exercises": [
+            {
+              "ex": "barbell-row",
+              "sets": 5,
+              "reps": 5,
+              "rest": 180,
+              "amrapLast": true,
+              "note": "4 × 5, then 1 × 5+."
+            },
+            {
+              "ex": "lat-pulldown",
+              "sets": 3,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 90,
+              "note": "Pull-ups or chin-ups are a fine swap."
+            },
+            {
+              "ex": "seated-cable-row",
+              "sets": 3,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 90
+            },
+            {
+              "ex": "face-pull",
+              "sets": 5,
+              "reps": [
+                15,
+                20
+              ],
+              "rest": 60
+            },
+            {
+              "ex": "hammer-curl",
+              "sets": 4,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 60
+            },
+            {
+              "ex": "db-curl",
+              "sets": 4,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 60
+            }
+          ]
+        },
+        {
+          "id": "push-a",
+          "name": "Push A · Bench",
+          "type": "strength",
+          "focus": "Chest, shoulders, triceps",
+          "minutes": 60,
+          "exercises": [
+            {
+              "ex": "bench-press",
+              "sets": 5,
+              "reps": 5,
+              "rest": 180,
+              "amrapLast": true,
+              "note": "4 × 5, then 1 × 5+."
+            },
+            {
+              "ex": "ohp",
+              "sets": 3,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 120
+            },
+            {
+              "ex": "incline-db-press",
+              "sets": 3,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 90
+            },
+            {
+              "ex": "triceps-pushdown",
+              "sets": 3,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 60,
+              "note": "Superset with lateral raises to save time."
+            },
+            {
+              "ex": "lateral-raise",
+              "sets": 6,
+              "reps": [
+                15,
+                20
+              ],
+              "rest": 60
+            },
+            {
+              "ex": "overhead-triceps-ext",
+              "sets": 3,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 60,
+              "note": "Superset with lateral raises to save time."
+            }
+          ]
+        },
+        {
+          "id": "push-b",
+          "name": "Push B · Overhead press",
+          "type": "strength",
+          "focus": "Shoulders, chest, triceps",
+          "minutes": 60,
+          "exercises": [
+            {
+              "ex": "ohp",
+              "sets": 5,
+              "reps": 5,
+              "rest": 180,
+              "amrapLast": true,
+              "note": "4 × 5, then 1 × 5+."
+            },
+            {
+              "ex": "bench-press",
+              "sets": 3,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 120
+            },
+            {
+              "ex": "incline-db-press",
+              "sets": 3,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 90
+            },
+            {
+              "ex": "triceps-pushdown",
+              "sets": 3,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 60,
+              "note": "Superset with lateral raises to save time."
+            },
+            {
+              "ex": "lateral-raise",
+              "sets": 6,
+              "reps": [
+                15,
+                20
+              ],
+              "rest": 60
+            },
+            {
+              "ex": "overhead-triceps-ext",
+              "sets": 3,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 60,
+              "note": "Superset with lateral raises to save time."
+            }
+          ]
+        },
+        {
+          "id": "legs",
+          "name": "Legs",
+          "type": "strength",
+          "focus": "Squat, hamstrings, calves",
+          "minutes": 60,
+          "exercises": [
+            {
+              "ex": "squat",
+              "sets": 3,
+              "reps": 5,
+              "rest": 180,
+              "amrapLast": true,
+              "note": "2 × 5, then 1 × 5+ (as many as you can with good form)."
+            },
+            {
+              "ex": "rdl",
+              "sets": 3,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 120
+            },
+            {
+              "ex": "leg-press",
+              "sets": 3,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 120
+            },
+            {
+              "ex": "leg-curl-seated",
+              "sets": 3,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 90
+            },
+            {
+              "ex": "standing-calf-raise",
+              "sets": 5,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 60
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "phul",
+      "name": "PHUL (Power Hypertrophy Upper Lower)",
+      "short": "PHUL",
+      "category": "gym",
+      "level": "intermediate",
+      "daysPerWeek": 4,
+      "minutesPerSession": 75,
+      "goal": "Strength and size",
+      "summary": "Four days: a heavy upper and lower day early in the week, then a higher-rep upper and lower day. Every muscle is trained twice a week.",
+      "howToProgress": [
+        "Power days: once every set reaches the top of 3–5 reps, add 2.5 kg (upper) or 5 kg (squat, deadlift).",
+        "Hypertrophy days: add reps first; at the top of the range, add the smallest weight step.",
+        "Start with 3 sets per exercise. After 3–4 weeks, add a 4th set to the big compound lifts if you recover well."
+      ],
+      "notes": [
+        "Suggested week: Mon Upper Power, Tue Lower Power, Thu Upper Hypertrophy, Fri Lower Hypertrophy."
+      ],
+      "source": {
+        "label": "Brandon Campbell, Muscle & Strength",
+        "url": "https://www.muscleandstrength.com/workouts/phul-workout"
+      },
+      "rotation": [
+        "upper-power",
+        "lower-power",
+        "upper-hyp",
+        "lower-hyp"
+      ],
+      "week": [
+        "upper-power",
+        "lower-power",
+        null,
+        "upper-hyp",
+        "lower-hyp",
+        null,
+        null
+      ],
+      "sessions": [
+        {
+          "id": "upper-power",
+          "name": "Upper Power",
+          "type": "strength",
+          "focus": "Heavy press and row",
+          "minutes": 75,
+          "exercises": [
+            {
+              "ex": "bench-press",
+              "sets": 3,
+              "reps": [
+                3,
+                5
+              ],
+              "rest": 180
+            },
+            {
+              "ex": "incline-db-press",
+              "sets": 3,
+              "reps": [
+                6,
+                10
+              ],
+              "rest": 120
+            },
+            {
+              "ex": "barbell-row",
+              "sets": 3,
+              "reps": [
+                3,
+                5
+              ],
+              "rest": 180
+            },
+            {
+              "ex": "lat-pulldown",
+              "sets": 3,
+              "reps": [
+                6,
+                10
+              ],
+              "rest": 120
+            },
+            {
+              "ex": "ohp",
+              "sets": 2,
+              "reps": [
+                5,
+                8
+              ],
+              "rest": 120
+            },
+            {
+              "ex": "barbell-curl",
+              "sets": 2,
+              "reps": [
+                6,
+                10
+              ],
+              "rest": 90
+            },
+            {
+              "ex": "skullcrusher",
+              "sets": 2,
+              "reps": [
+                6,
+                10
+              ],
+              "rest": 90
+            }
+          ]
+        },
+        {
+          "id": "lower-power",
+          "name": "Lower Power",
+          "type": "strength",
+          "focus": "Heavy squat and deadlift",
+          "minutes": 75,
+          "exercises": [
+            {
+              "ex": "squat",
+              "sets": 3,
+              "reps": [
+                3,
+                5
+              ],
+              "rest": 180
+            },
+            {
+              "ex": "deadlift",
+              "sets": 3,
+              "reps": [
+                3,
+                5
+              ],
+              "rest": 180
+            },
+            {
+              "ex": "leg-press",
+              "sets": 3,
+              "reps": [
+                10,
+                15
+              ],
+              "rest": 120
+            },
+            {
+              "ex": "leg-curl-lying",
+              "sets": 3,
+              "reps": [
+                6,
+                10
+              ],
+              "rest": 90
+            },
+            {
+              "ex": "standing-calf-raise",
+              "sets": 4,
+              "reps": [
+                6,
+                10
+              ],
+              "rest": 60
+            }
+          ]
+        },
+        {
+          "id": "upper-hyp",
+          "name": "Upper Hypertrophy",
+          "type": "strength",
+          "focus": "Volume for chest, back, arms",
+          "minutes": 70,
+          "exercises": [
+            {
+              "ex": "incline-bench-press",
+              "sets": 3,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 120
+            },
+            {
+              "ex": "db-fly",
+              "sets": 3,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 90
+            },
+            {
+              "ex": "seated-cable-row",
+              "sets": 3,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 90
+            },
+            {
+              "ex": "db-row",
+              "sets": 3,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 90,
+              "perSide": true
+            },
+            {
+              "ex": "lateral-raise",
+              "sets": 3,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 60
+            },
+            {
+              "ex": "incline-db-curl",
+              "sets": 3,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 60
+            },
+            {
+              "ex": "overhead-triceps-ext",
+              "sets": 3,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 60
+            }
+          ]
+        },
+        {
+          "id": "lower-hyp",
+          "name": "Lower Hypertrophy",
+          "type": "strength",
+          "focus": "Volume for legs",
+          "minutes": 70,
+          "exercises": [
+            {
+              "ex": "front-squat",
+              "sets": 3,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 150
+            },
+            {
+              "ex": "barbell-lunge",
+              "sets": 3,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 90,
+              "perSide": true
+            },
+            {
+              "ex": "leg-extension",
+              "sets": 3,
+              "reps": [
+                10,
+                15
+              ],
+              "rest": 60
+            },
+            {
+              "ex": "leg-curl-seated",
+              "sets": 3,
+              "reps": [
+                10,
+                15
+              ],
+              "rest": 60
+            },
+            {
+              "ex": "seated-calf-raise",
+              "sets": 3,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 60
+            },
+            {
+              "ex": "calf-press",
+              "sets": 3,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 60
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bro-split",
+      "name": "Bro Split (5 days)",
+      "short": "Bro split",
+      "category": "gym",
+      "level": "intermediate",
+      "daysPerWeek": 5,
+      "minutesPerSession": 65,
+      "goal": "Muscle size",
+      "summary": "The classic bodybuilding week: one main muscle group per day with lots of sets for it. Each muscle gets a full session once a week, and compound lifts hit some muscles a second time.",
+      "howToProgress": [
+        "Double progression on everything: add reps until all sets hit the top of the range, then add the smallest weight step.",
+        "Leave 1–2 reps in the tank on the first compound lift; take isolation sets close to failure."
+      ],
+      "notes": [
+        "Order used here: Chest, Back, Shoulders & traps, Legs & abs, Arms, then 2 rest days.",
+        "Because each muscle is trained only once a week, don't skip days; move them instead."
+      ],
+      "source": {
+        "label": "Day layout from Hevy's bro split guide; exercises chosen for this app",
+        "url": "https://www.hevyapp.com/bro-split-workout-program-guide/"
+      },
+      "rotation": [
+        "chest",
+        "back",
+        "shoulders",
+        "legs",
+        "arms"
+      ],
+      "week": [
+        "chest",
+        "back",
+        "shoulders",
+        "legs",
+        "arms",
+        null,
+        null
+      ],
+      "sessions": [
+        {
+          "id": "chest",
+          "name": "Chest",
+          "type": "strength",
+          "focus": "Chest",
+          "minutes": 60,
+          "exercises": [
+            {
+              "ex": "bench-press",
+              "sets": 4,
+              "reps": [
+                6,
+                10
+              ],
+              "rest": 150,
+              "rir": 2
+            },
+            {
+              "ex": "incline-db-press",
+              "sets": 3,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 120
+            },
+            {
+              "ex": "machine-chest-press",
+              "sets": 3,
+              "reps": [
+                10,
+                12
+              ],
+              "rest": 90
+            },
+            {
+              "ex": "cable-fly",
+              "sets": 3,
+              "reps": [
+                12,
+                15
+              ],
+              "rest": 60
+            },
+            {
+              "ex": "dips",
+              "sets": 2,
+              "reps": [
+                8,
+                15
+              ],
+              "rest": 90
+            }
+          ]
+        },
+        {
+          "id": "back",
+          "name": "Back",
+          "type": "strength",
+          "focus": "Lats, upper back",
+          "minutes": 65,
+          "exercises": [
+            {
+              "ex": "deadlift",
+              "sets": 3,
+              "reps": 5,
+              "rest": 180,
+              "rir": 2,
+              "note": "Hex bar deadlift is a good swap."
+            },
+            {
+              "ex": "pull-up",
+              "sets": 4,
+              "reps": [
+                6,
+                10
+              ],
+              "rest": 120
+            },
+            {
+              "ex": "barbell-row",
+              "sets": 3,
+              "reps": [
+                8,
+                10
+              ],
+              "rest": 120
+            },
+            {
+              "ex": "seated-cable-row",
+              "sets": 3,
+              "reps": [
+                10,
+                12
+              ],
+              "rest": 90
+            },
+            {
+              "ex": "straight-arm-pulldown",
+              "sets": 3,
+              "reps": [
+                12,
+                15
+              ],
+              "rest": 60
+            }
+          ]
+        },
+        {
+          "id": "shoulders",
+          "name": "Shoulders & traps",
+          "type": "strength",
+          "focus": "Delts, traps",
+          "minutes": 60,
+          "exercises": [
+            {
+              "ex": "ohp",
+              "sets": 4,
+              "reps": [
+                6,
+                10
+              ],
+              "rest": 150,
+              "rir": 2
+            },
+            {
+              "ex": "arnold-press",
+              "sets": 3,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 90
+            },
+            {
+              "ex": "lateral-raise",
+              "sets": 4,
+              "reps": [
+                12,
+                20
+              ],
+              "rest": 60
+            },
+            {
+              "ex": "rear-delt-fly",
+              "sets": 3,
+              "reps": [
+                12,
+                20
+              ],
+              "rest": 60
+            },
+            {
+              "ex": "face-pull",
+              "sets": 3,
+              "reps": [
+                15,
+                20
+              ],
+              "rest": 60
+            },
+            {
+              "ex": "shrug",
+              "sets": 4,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 60
+            }
+          ]
+        },
+        {
+          "id": "legs",
+          "name": "Legs & abs",
+          "type": "strength",
+          "focus": "Quads, hamstrings, calves, abs",
+          "minutes": 70,
+          "exercises": [
+            {
+              "ex": "squat",
+              "sets": 4,
+              "reps": [
+                6,
+                10
+              ],
+              "rest": 180,
+              "rir": 2
+            },
+            {
+              "ex": "rdl",
+              "sets": 3,
+              "reps": [
+                8,
+                10
+              ],
+              "rest": 120
+            },
+            {
+              "ex": "leg-press",
+              "sets": 3,
+              "reps": [
+                10,
+                15
+              ],
+              "rest": 120
+            },
+            {
+              "ex": "leg-extension",
+              "sets": 3,
+              "reps": [
+                12,
+                15
+              ],
+              "rest": 60
+            },
+            {
+              "ex": "leg-curl-lying",
+              "sets": 3,
+              "reps": [
+                10,
+                15
+              ],
+              "rest": 60
+            },
+            {
+              "ex": "standing-calf-raise",
+              "sets": 4,
+              "reps": [
+                10,
+                15
+              ],
+              "rest": 60
+            },
+            {
+              "ex": "hanging-leg-raise",
+              "sets": 3,
+              "reps": [
+                10,
+                15
+              ],
+              "rest": 60
+            }
+          ]
+        },
+        {
+          "id": "arms",
+          "name": "Arms",
+          "type": "strength",
+          "focus": "Biceps, triceps",
+          "minutes": 55,
+          "exercises": [
+            {
+              "ex": "barbell-curl",
+              "sets": 4,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 90
+            },
+            {
+              "ex": "close-grip-bench",
+              "sets": 3,
+              "reps": [
+                6,
+                10
+              ],
+              "rest": 120
+            },
+            {
+              "ex": "incline-db-curl",
+              "sets": 3,
+              "reps": [
+                10,
+                12
+              ],
+              "rest": 60
+            },
+            {
+              "ex": "skullcrusher",
+              "sets": 3,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 60
+            },
+            {
+              "ex": "hammer-curl",
+              "sets": 3,
+              "reps": [
+                10,
+                12
+              ],
+              "rest": 60
+            },
+            {
+              "ex": "triceps-pushdown",
+              "sets": 3,
+              "reps": [
+                12,
+                15
+              ],
+              "rest": 60
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arnold-split",
+      "name": "Arnold Split",
+      "short": "Arnold",
+      "category": "gym",
+      "level": "intermediate–advanced",
+      "daysPerWeek": 6,
+      "minutesPerSession": 75,
+      "goal": "Muscle size",
+      "summary": "Six days a week: chest with back, shoulders with arms, then legs, twice through. Opposing muscles share a day, so you can superset them. The volume is high; this one suits people with at least 6 months of steady training.",
+      "howToProgress": [
+        "Double progression: at the top of the range on every set, add the smallest weight step and go back to the bottom.",
+        "No progress for 2–3 sessions on a lift: take 10–15 % off and build back up."
+      ],
+      "notes": [
+        "Pair chest and back exercises as supersets if you're short on time.",
+        "Can be run as 3 days (each workout once) if 6 is too much."
+      ],
+      "source": {
+        "label": "Liftosaur's Arnold Split write-up",
+        "url": "https://www.liftosaur.com/programs/arnold-split"
+      },
+      "rotation": [
+        "chest-back",
+        "shoulders-arms",
+        "legs"
+      ],
+      "week": [
+        "chest-back",
+        "shoulders-arms",
+        "legs",
+        "chest-back",
+        "shoulders-arms",
+        "legs",
+        null
+      ],
+      "sessions": [
+        {
+          "id": "chest-back",
+          "name": "Chest & Back",
+          "type": "strength",
+          "focus": "Chest, lats, upper back",
+          "minutes": 80,
+          "exercises": [
+            {
+              "ex": "bench-press",
+              "sets": 4,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 120
+            },
+            {
+              "ex": "incline-db-press",
+              "sets": 3,
+              "reps": [
+                10,
+                12
+              ],
+              "rest": 90
+            },
+            {
+              "ex": "db-pullover",
+              "sets": 3,
+              "reps": [
+                10,
+                12
+              ],
+              "rest": 60
+            },
+            {
+              "ex": "chin-up",
+              "sets": 4,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 90
+            },
+            {
+              "ex": "barbell-row",
+              "sets": 4,
+              "reps": [
+                10,
+                12
+              ],
+              "rest": 90
+            },
+            {
+              "ex": "deadlift",
+              "sets": 3,
+              "reps": 8,
+              "rest": 120
+            },
+            {
+              "ex": "crunch",
+              "sets": 3,
+              "reps": 15,
+              "rest": 60
+            }
+          ]
+        },
+        {
+          "id": "shoulders-arms",
+          "name": "Shoulders & Arms",
+          "type": "strength",
+          "focus": "Delts, biceps, triceps",
+          "minutes": 75,
+          "exercises": [
+            {
+              "ex": "ohp",
+              "sets": 4,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 120
+            },
+            {
+              "ex": "lateral-raise",
+              "sets": 3,
+              "reps": [
+                10,
+                15
+              ],
+              "rest": 60
+            },
+            {
+              "ex": "upright-row",
+              "sets": 3,
+              "reps": [
+                10,
+                12
+              ],
+              "rest": 60
+            },
+            {
+              "ex": "barbell-curl",
+              "sets": 3,
+              "reps": [
+                10,
+                12
+              ],
+              "rest": 60
+            },
+            {
+              "ex": "incline-db-curl",
+              "sets": 3,
+              "reps": [
+                10,
+                12
+              ],
+              "rest": 60
+            },
+            {
+              "ex": "close-grip-bench",
+              "sets": 3,
+              "reps": [
+                10,
+                12
+              ],
+              "rest": 90
+            },
+            {
+              "ex": "skullcrusher",
+              "sets": 3,
+              "reps": [
+                10,
+                15
+              ],
+              "rest": 60
+            },
+            {
+              "ex": "reverse-crunch",
+              "sets": 3,
+              "reps": 15,
+              "rest": 60
+            }
+          ]
+        },
+        {
+          "id": "legs",
+          "name": "Legs",
+          "type": "strength",
+          "focus": "Quads, hamstrings, calves",
+          "minutes": 70,
+          "exercises": [
+            {
+              "ex": "squat",
+              "sets": 4,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 120
+            },
+            {
+              "ex": "barbell-lunge",
+              "sets": 3,
+              "reps": 10,
+              "rest": 90,
+              "perSide": true
+            },
+            {
+              "ex": "good-morning",
+              "sets": 3,
+              "reps": 10,
+              "rest": 90
+            },
+            {
+              "ex": "stiff-leg-deadlift",
+              "sets": 3,
+              "reps": 10,
+              "rest": 90
+            },
+            {
+              "ex": "standing-calf-raise",
+              "sets": 4,
+              "reps": [
+                12,
+                20
+              ],
+              "rest": 60
+            },
+            {
+              "ex": "hanging-leg-raise",
+              "sets": 3,
+              "reps": 10,
+              "rest": 60
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "post-workout-stretch",
+      "name": "Post-Workout Stretch",
+      "short": "Stretch",
+      "category": "mobility",
+      "level": "all",
+      "daysPerWeek": null,
+      "minutesPerSession": 12,
+      "goal": "Flexibility, cool-down",
+      "summary": "A 12-minute static stretch for the muscles that lifting and running tighten most. Do it after any session, or on its own when you're warm.",
+      "howToProgress": [
+        "Hold each stretch where you feel tightness or mild discomfort, never pain.",
+        "2 holds of 30 s per side gives about 60 s per muscle, in line with ACSM's guideline.",
+        "Daily is best; at least 2–3 times a week."
+      ],
+      "notes": [
+        "Static stretching works best when you're already warm, so do it after training rather than before heavy lifting."
+      ],
+      "source": {
+        "label": "ACSM stretching and flexibility guidelines",
+        "url": "https://www.acsm.org/blog-detail/acsm-certified-blog/2021/03/18/stretching-and-flexibility-guidelines-update"
+      },
+      "rotation": [
+        "full"
+      ],
+      "week": null,
+      "sessions": [
+        {
+          "id": "full",
+          "name": "Full-Body Stretch",
+          "type": "mobility",
+          "focus": "Legs, hips, chest, back, shoulders",
+          "minutes": 12,
+          "exercises": [
+            {
+              "ex": "quad-stretch",
+              "sets": 2,
+              "seconds": 30,
+              "rest": 15,
+              "perSide": true
+            },
+            {
+              "ex": "hamstring-stretch",
+              "sets": 2,
+              "seconds": 30,
+              "rest": 15,
+              "perSide": true
+            },
+            {
+              "ex": "half-kneeling-hip-flexor",
+              "sets": 2,
+              "seconds": 30,
+              "rest": 15,
+              "perSide": true
+            },
+            {
+              "ex": "figure-4-stretch",
+              "sets": 2,
+              "seconds": 30,
+              "rest": 15,
+              "perSide": true
+            },
+            {
+              "ex": "calf-wall-stretch",
+              "sets": 2,
+              "seconds": 30,
+              "rest": 15,
+              "perSide": true,
+              "note": "Do one hold with a straight knee and one with a bent knee."
+            },
+            {
+              "ex": "doorway-pec-stretch",
+              "sets": 2,
+              "seconds": 30,
+              "rest": 15,
+              "perSide": true
+            },
+            {
+              "ex": "kneeling-lat-stretch",
+              "sets": 2,
+              "seconds": 30,
+              "rest": 15,
+              "perSide": true
+            },
+            {
+              "ex": "cross-body-shoulder",
+              "sets": 2,
+              "seconds": 30,
+              "rest": 15,
+              "perSide": true
+            },
+            {
+              "ex": "childs-pose",
+              "sets": 2,
+              "seconds": 30,
+              "rest": 15
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lower-body-mobility",
+      "name": "Lower-Body Mobility (Limber 11 style)",
+      "short": "Hips & legs",
+      "category": "mobility",
+      "level": "all",
+      "daysPerWeek": null,
+      "minutesPerSession": 15,
+      "goal": "Hip and leg mobility, warm-up",
+      "summary": "Foam rolling followed by dynamic hip and spine drills. Use it as the warm-up before leg day or running, or on its own on rest days.",
+      "howToProgress": [
+        "Move slowly and through a comfortable range; the range grows over weeks.",
+        "3–4 times a week works well."
+      ],
+      "notes": [
+        "Exercise order follows Joe DeFranco's Limber 11; the doses here are simplified for logging."
+      ],
+      "source": {
+        "label": "Joe DeFranco, Limber 11",
+        "url": "https://www.defrancostraining.com/joe-ds-qlimber-11q-flexibility-routine/"
+      },
+      "rotation": [
+        "limber"
+      ],
+      "week": null,
+      "sessions": [
+        {
+          "id": "limber",
+          "name": "Hips & Legs",
+          "type": "mobility",
+          "focus": "Hips, adductors, glutes, hip flexors",
+          "minutes": 15,
+          "exercises": [
+            {
+              "ex": "foam-roll-outer-thigh",
+              "sets": 1,
+              "reps": [
+                10,
+                15
+              ],
+              "rest": 15,
+              "perSide": true,
+              "note": "Slow passes."
+            },
+            {
+              "ex": "foam-roll-adductors",
+              "sets": 1,
+              "reps": [
+                10,
+                15
+              ],
+              "rest": 15,
+              "perSide": true,
+              "note": "Slow passes."
+            },
+            {
+              "ex": "glute-ball-release",
+              "sets": 1,
+              "seconds": 60,
+              "rest": 15,
+              "perSide": true
+            },
+            {
+              "ex": "bent-knee-iron-cross",
+              "sets": 1,
+              "reps": [
+                5,
+                10
+              ],
+              "rest": 15,
+              "perSide": true
+            },
+            {
+              "ex": "rollover-v-sit",
+              "sets": 1,
+              "reps": 10,
+              "rest": 15
+            },
+            {
+              "ex": "rocking-frog",
+              "sets": 1,
+              "reps": 10,
+              "rest": 15
+            },
+            {
+              "ex": "fire-hydrant-circles",
+              "sets": 1,
+              "reps": 10,
+              "rest": 15,
+              "perSide": true,
+              "note": "10 forwards, then 10 backwards."
+            },
+            {
+              "ex": "mountain-climber",
+              "sets": 1,
+              "reps": 10,
+              "rest": 15,
+              "perSide": true
+            },
+            {
+              "ex": "cossack-squat",
+              "sets": 1,
+              "reps": [
+                5,
+                8
+              ],
+              "rest": 15,
+              "perSide": true
+            },
+            {
+              "ex": "seated-piriformis",
+              "sets": 1,
+              "seconds": 30,
+              "rest": 15,
+              "perSide": true
+            },
+            {
+              "ex": "rfe-hip-flexor",
+              "sets": 1,
+              "seconds": 30,
+              "rest": 15,
+              "perSide": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "upper-body-mobility",
+      "name": "Upper-Body & Desk Mobility",
+      "short": "Upper back",
+      "category": "mobility",
+      "level": "all",
+      "daysPerWeek": null,
+      "minutesPerSession": 10,
+      "goal": "Upper back and shoulder mobility",
+      "summary": "Ten minutes for the upper back, shoulders and neck. Good before pressing days and after long hours sitting.",
+      "howToProgress": [
+        "Daily if you sit a lot; otherwise before upper-body sessions.",
+        "Keep the movements slow and controlled."
+      ],
+      "notes": [],
+      "source": {
+        "label": "General mobility practice; doses follow ACSM stretch timing",
+        "url": "https://www.acsm.org/blog-detail/acsm-certified-blog/2021/03/18/stretching-and-flexibility-guidelines-update"
+      },
+      "rotation": [
+        "upper"
+      ],
+      "week": null,
+      "sessions": [
+        {
+          "id": "upper",
+          "name": "Upper Back & Shoulders",
+          "type": "mobility",
+          "focus": "Thoracic spine, shoulders, neck",
+          "minutes": 10,
+          "exercises": [
+            {
+              "ex": "cat-cow",
+              "sets": 1,
+              "reps": 10,
+              "rest": 10
+            },
+            {
+              "ex": "thread-the-needle",
+              "sets": 1,
+              "reps": 8,
+              "rest": 10,
+              "perSide": true
+            },
+            {
+              "ex": "open-book",
+              "sets": 1,
+              "reps": 8,
+              "rest": 10,
+              "perSide": true
+            },
+            {
+              "ex": "t-spine-extension-roller",
+              "sets": 1,
+              "reps": 10,
+              "rest": 10
+            },
+            {
+              "ex": "wall-slide",
+              "sets": 2,
+              "reps": 10,
+              "rest": 20
+            },
+            {
+              "ex": "band-pull-apart",
+              "sets": 2,
+              "reps": 15,
+              "rest": 20
+            },
+            {
+              "ex": "doorway-pec-stretch",
+              "sets": 2,
+              "seconds": 30,
+              "rest": 15,
+              "perSide": true
+            },
+            {
+              "ex": "chin-tuck",
+              "sets": 1,
+              "reps": 10,
+              "rest": 10
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "runner-strength",
+      "name": "Runner's Strength (2 days)",
+      "short": "Run strength",
+      "category": "cardio-support",
+      "level": "all",
+      "daysPerWeek": 2,
+      "minutesPerSession": 40,
+      "goal": "Running economy, injury resistance",
+      "summary": "Two short, heavy sessions a week, built to sit next to your running. Heavy lifts, single-leg work and a little plyometric work, which reviews link to better running economy.",
+      "howToProgress": [
+        "Heavy lifts: 4–6 reps, stop with 1–2 reps in reserve. When all sets reach 6, add 2.5–5 kg.",
+        "Single-leg and accessory work: add reps first, then weight.",
+        "Plyometrics: keep contacts quick and light; don't add load."
+      ],
+      "notes": [
+        "Lift on an easy-run day, or a few hours after a hard run on the same day.",
+        "Never put session A (squats) or B (hex bar) the day after intervals or tempo: Gym Log already warns about that.",
+        "In race week, cut to one session at half the sets."
+      ],
+      "source": {
+        "label": "Blagrove et al. 2018, Sports Medicine review; Støren et al. 2008",
+        "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5889786"
+      },
+      "rotation": [
+        "run-a",
+        "run-b"
+      ],
+      "week": null,
+      "sessions": [
+        {
+          "id": "run-a",
+          "name": "Strength A · Squat",
+          "type": "strength",
+          "focus": "Quads, glutes, calves, trunk",
+          "minutes": 40,
+          "exercises": [
+            {
+              "ex": "squat",
+              "sets": 4,
+              "reps": [
+                4,
+                6
+              ],
+              "rest": 180,
+              "rir": 2
+            },
+            {
+              "ex": "bulgarian-split-squat",
+              "sets": 3,
+              "reps": [
+                6,
+                8
+              ],
+              "rest": 90,
+              "perSide": true
+            },
+            {
+              "ex": "single-leg-rdl",
+              "sets": 3,
+              "reps": 8,
+              "rest": 60,
+              "perSide": true
+            },
+            {
+              "ex": "sl-calf-raise",
+              "sets": 3,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 60,
+              "perSide": true
+            },
+            {
+              "ex": "pogo-jumps",
+              "sets": 3,
+              "reps": 15,
+              "rest": 60
+            },
+            {
+              "ex": "side-plank",
+              "sets": 3,
+              "seconds": 30,
+              "rest": 30,
+              "perSide": true
+            }
+          ]
+        },
+        {
+          "id": "run-b",
+          "name": "Strength B · Hex bar",
+          "type": "strength",
+          "focus": "Posterior chain, calves, trunk",
+          "minutes": 40,
+          "exercises": [
+            {
+              "ex": "hex-bar-deadlift",
+              "sets": 4,
+              "reps": [
+                4,
+                6
+              ],
+              "rest": 180,
+              "rir": 2
+            },
+            {
+              "ex": "step-up",
+              "sets": 3,
+              "reps": 8,
+              "rest": 90,
+              "perSide": true
+            },
+            {
+              "ex": "nordic-curl",
+              "sets": 3,
+              "reps": [
+                4,
+                6
+              ],
+              "rest": 90,
+              "note": "Lying leg curl is a good swap."
+            },
+            {
+              "ex": "seated-calf-raise",
+              "sets": 3,
+              "reps": [
+                10,
+                15
+              ],
+              "rest": 60
+            },
+            {
+              "ex": "box-jump",
+              "sets": 3,
+              "reps": 5,
+              "rest": 60
+            },
+            {
+              "ex": "copenhagen-plank",
+              "sets": 3,
+              "seconds": 20,
+              "rest": 30,
+              "perSide": true
+            },
+            {
+              "ex": "dead-bug",
+              "sets": 3,
+              "reps": 8,
+              "rest": 30,
+              "perSide": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "golf-mobility",
+      "name": "Golf Mobility & Rotation",
+      "short": "Golf",
+      "category": "cardio-support",
+      "level": "all",
+      "daysPerWeek": null,
+      "minutesPerSession": 20,
+      "goal": "Hip and thoracic rotation, swing stability",
+      "summary": "Golf fitness coaches most often find limited hip mobility, limited upper-back rotation and weak trunk stability. This targets all three, plus a quick warm-up to do before a round.",
+      "howToProgress": [
+        "Mobility & rotation: 2–3 times a week.",
+        "Core work: add reps or a heavier cable step once 10 per side feels easy."
+      ],
+      "notes": [
+        "Use the Pre-round warm-up in the car park or on the range, before your first tee shot."
+      ],
+      "source": {
+        "label": "Titleist Performance Institute (TPI) articles on thoracic and hip mobility",
+        "url": "https://www.mytpi.com/articles/fitness/5-exercises-for-increasing-thoracic-spine-mobility-in-your-golf-swing"
+      },
+      "rotation": [
+        "golf-mob",
+        "golf-warmup"
+      ],
+      "week": null,
+      "sessions": [
+        {
+          "id": "golf-mob",
+          "name": "Mobility & Rotation",
+          "type": "mobility",
+          "focus": "Upper back, hips, trunk",
+          "minutes": 20,
+          "exercises": [
+            {
+              "ex": "cat-cow",
+              "sets": 1,
+              "reps": 10,
+              "rest": 10
+            },
+            {
+              "ex": "open-book",
+              "sets": 1,
+              "reps": 8,
+              "rest": 10,
+              "perSide": true
+            },
+            {
+              "ex": "half-kneeling-t-rotation",
+              "sets": 1,
+              "reps": 8,
+              "rest": 10,
+              "perSide": true
+            },
+            {
+              "ex": "90-90-hip-switch",
+              "sets": 1,
+              "reps": 8,
+              "rest": 10,
+              "perSide": true
+            },
+            {
+              "ex": "worlds-greatest-stretch",
+              "sets": 1,
+              "reps": 5,
+              "rest": 10,
+              "perSide": true
+            },
+            {
+              "ex": "glute-bridge-sl",
+              "sets": 3,
+              "reps": 10,
+              "rest": 30,
+              "perSide": true
+            },
+            {
+              "ex": "pallof-press",
+              "sets": 3,
+              "reps": 10,
+              "rest": 30,
+              "perSide": true
+            },
+            {
+              "ex": "woodchop",
+              "sets": 3,
+              "reps": 10,
+              "rest": 30,
+              "perSide": true
+            },
+            {
+              "ex": "side-plank",
+              "sets": 2,
+              "seconds": 30,
+              "rest": 30,
+              "perSide": true
+            }
+          ]
+        },
+        {
+          "id": "golf-warmup",
+          "name": "Pre-Round Warm-Up",
+          "type": "mobility",
+          "focus": "Whole body, swing rehearsal",
+          "minutes": 8,
+          "exercises": [
+            {
+              "ex": "arm-circles",
+              "sets": 1,
+              "reps": 10,
+              "rest": 0
+            },
+            {
+              "ex": "leg-swing",
+              "sets": 1,
+              "reps": 10,
+              "rest": 0,
+              "perSide": true
+            },
+            {
+              "ex": "lunge-with-rotation",
+              "sets": 1,
+              "reps": 5,
+              "rest": 0,
+              "perSide": true
+            },
+            {
+              "ex": "worlds-greatest-stretch",
+              "sets": 1,
+              "reps": 3,
+              "rest": 0,
+              "perSide": true
+            },
+            {
+              "ex": "club-torso-rotation",
+              "sets": 1,
+              "reps": 10,
+              "rest": 0
+            },
+            {
+              "ex": "half-swings",
+              "sets": 1,
+              "reps": 10,
+              "rest": 0,
+              "note": "Short iron, building to full speed."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hybrid-week",
+      "name": "Hybrid: 3 Lifts + 3 Runs",
+      "short": "Hybrid",
+      "category": "cardio-support",
+      "level": "intermediate",
+      "daysPerWeek": 6,
+      "minutesPerSession": 55,
+      "goal": "Strength and running together",
+      "summary": "A full week with 3 strength sessions and 3 runs. Hard runs never land the day before squats or hex bar deadlifts, so your legs are fresh for both.",
+      "howToProgress": [
+        "Lifts: double progression. Heavy lifts stay at 4–6 reps with 1–2 in reserve.",
+        "Running: build total weekly time by about 10 % at most, with a lighter week every 4th week.",
+        "If you lift and run on the same day, lift first and keep at least 6 hours between them."
+      ],
+      "notes": [
+        "Week: Mon Strength A, Tue Quality run, Wed Strength B, Thu Easy run, Fri Strength C, Sat Long run, Sun rest.",
+        "Golf fits on Sunday or in place of the easy run."
+      ],
+      "source": {
+        "label": "Concurrent-training guidance (TrainingPeaks; Outside Run)",
+        "url": "https://trainingpeaks.com/blog/risks-of-concurrent-training/"
+      },
+      "rotation": [
+        "hy-a",
+        "hy-quality",
+        "hy-b",
+        "hy-easy",
+        "hy-c",
+        "hy-long"
+      ],
+      "week": [
+        "hy-a",
+        "hy-quality",
+        "hy-b",
+        "hy-easy",
+        "hy-c",
+        "hy-long",
+        null
+      ],
+      "sessions": [
+        {
+          "id": "hy-a",
+          "name": "Strength A · Squat",
+          "type": "strength",
+          "focus": "Legs, trunk",
+          "minutes": 55,
+          "exercises": [
+            {
+              "ex": "squat",
+              "sets": 4,
+              "reps": [
+                5,
+                6
+              ],
+              "rest": 180,
+              "rir": 2
+            },
+            {
+              "ex": "rdl",
+              "sets": 3,
+              "reps": 8,
+              "rest": 120
+            },
+            {
+              "ex": "bulgarian-split-squat",
+              "sets": 3,
+              "reps": 8,
+              "rest": 90,
+              "perSide": true
+            },
+            {
+              "ex": "standing-calf-raise",
+              "sets": 3,
+              "reps": [
+                10,
+                15
+              ],
+              "rest": 60
+            },
+            {
+              "ex": "plank",
+              "sets": 3,
+              "seconds": 40,
+              "rest": 30
+            }
+          ]
+        },
+        {
+          "id": "hy-quality",
+          "name": "Quality Run",
+          "type": "cardio",
+          "focus": "Intervals or tempo",
+          "minutes": 50,
+          "cardio": {
+            "type": "run",
+            "sessionType": "Intervals",
+            "durationMin": [
+              40,
+              55
+            ],
+            "rpe": [
+              7,
+              8
+            ],
+            "note": "Alternate weeks: 6 × 800 m at 5 km pace with 2 min jog rest, or 20–30 min at Tempo after a 10 min easy warm-up."
+          }
+        },
+        {
+          "id": "hy-b",
+          "name": "Strength B · Upper",
+          "type": "strength",
+          "focus": "Chest, back, shoulders",
+          "minutes": 55,
+          "exercises": [
+            {
+              "ex": "bench-press",
+              "sets": 4,
+              "reps": [
+                6,
+                8
+              ],
+              "rest": 150,
+              "rir": 2
+            },
+            {
+              "ex": "pull-up",
+              "sets": 4,
+              "reps": [
+                6,
+                10
+              ],
+              "rest": 120
+            },
+            {
+              "ex": "ohp",
+              "sets": 3,
+              "reps": [
+                8,
+                10
+              ],
+              "rest": 120
+            },
+            {
+              "ex": "db-row",
+              "sets": 3,
+              "reps": 10,
+              "rest": 90,
+              "perSide": true
+            },
+            {
+              "ex": "face-pull",
+              "sets": 3,
+              "reps": [
+                15,
+                20
+              ],
+              "rest": 60
+            },
+            {
+              "ex": "hammer-curl",
+              "sets": 2,
+              "reps": [
+                10,
+                12
+              ],
+              "rest": 60
+            }
+          ]
+        },
+        {
+          "id": "hy-easy",
+          "name": "Easy Run",
+          "type": "cardio",
+          "focus": "Aerobic base",
+          "minutes": 40,
+          "cardio": {
+            "type": "run",
+            "sessionType": "Easy",
+            "durationMin": [
+              30,
+              45
+            ],
+            "rpe": [
+              3,
+              4
+            ],
+            "note": "Conversational pace. Gym Log flags an Easy run with average HR over 150."
+          }
+        },
+        {
+          "id": "hy-c",
+          "name": "Strength C · Hex bar",
+          "type": "strength",
+          "focus": "Posterior chain, upper body",
+          "minutes": 55,
+          "exercises": [
+            {
+              "ex": "hex-bar-deadlift",
+              "sets": 4,
+              "reps": [
+                4,
+                6
+              ],
+              "rest": 180,
+              "rir": 2
+            },
+            {
+              "ex": "walking-lunge",
+              "sets": 3,
+              "reps": 10,
+              "rest": 90,
+              "perSide": true
+            },
+            {
+              "ex": "leg-curl-lying",
+              "sets": 3,
+              "reps": [
+                10,
+                12
+              ],
+              "rest": 60
+            },
+            {
+              "ex": "incline-db-press",
+              "sets": 3,
+              "reps": [
+                8,
+                12
+              ],
+              "rest": 90
+            },
+            {
+              "ex": "seated-cable-row",
+              "sets": 3,
+              "reps": [
+                10,
+                12
+              ],
+              "rest": 90
+            },
+            {
+              "ex": "side-plank",
+              "sets": 3,
+              "seconds": 30,
+              "rest": 30,
+              "perSide": true
+            }
+          ]
+        },
+        {
+          "id": "hy-long",
+          "name": "Long Run",
+          "type": "cardio",
+          "focus": "Endurance",
+          "minutes": 75,
+          "cardio": {
+            "type": "run",
+            "sessionType": "Long",
+            "durationMin": [
+              60,
+              90
+            ],
+            "rpe": [
+              4,
+              6
+            ],
+            "note": "Easy pace the whole way. Keep it under RPE 8 so it doesn't count as a hard run."
+          }
+        }
+      ]
+    }
+  ]
+}
