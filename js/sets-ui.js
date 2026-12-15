@@ -19,8 +19,11 @@ import { startRest, stopRest, onTick } from './rest.js';
 import { fmtRest, fmtLoadValue, totalOf, exerciseOptions, exerciseSummary } from './ui.js';
 import {
   addSet, previousSets, effective, toggleSet, restFor, loadOf, removeSet, restoreSet, removeBlock, restoreBlock, moveBlock,
-  startStopwatch, stopStopwatch, stopwatchSeconds,
+  startStopwatch, stopStopwatch, stopwatchSeconds, rxRange, suggestedIncrement, applyIncrement, replaceExercise,
+  startCountdown, countdownLeft, advanceCountdown,
 } from './workout.js';
+import { rxLine, libraryNow, loadLibrary, catalogOf, findCatalogMatch, resolveCatalog, nameKey } from './programs.js';
+import { playSound } from './sound.js';
 import { fmtHold, fmtAdded } from './stats.js';
 import { validateBlock } from './editor.js';
 import { fmtNum, esc, uid } from './util.js';
@@ -58,7 +61,9 @@ function blockHTML(doc, b, which) {
   const flag = v && v.level !== 'ok';
   const done = b.sets.filter((s) => s.done).length;
 
-  const sub = live
+  const sub = live && b.rx
+    ? [exv.perSide && kind === 'weight_reps' ? 'Per side' : '', rxLine(b.rx), b.collapsed ? `${done}/${b.sets.length} sets` : ''].filter(Boolean).join(' · ')
+    : live
     ? [
       exv.perSide && kind === 'weight_reps' ? 'Per side' : '',
       exv.group || '',
@@ -74,9 +79,13 @@ function blockHTML(doc, b, which) {
   const sideNote = sideKgs.length
     ? `<div class="side-note">Heaviest: 2 × ${fmtNum(Math.max(...sideKgs), 2)} kg (≈ ${fmtNum(totalOf(Math.max(...sideKgs), exv))} kg with the ${fmtNum(exv.bar)} kg bar)</div>` : '';
   const kgHead = kind !== 'weight_reps' ? '+kg' : exv.perSide ? 'kg/side' : 'kg';
-  const amountHead = kind === 'timed' ? (exv.eachSide ? 'Time/side' : 'Time') : 'Reps';
+  const amountHead = kind === 'timed' ? (live || !exv.eachSide ? 'Time' : 'Time/side') : 'Reps'; // live: "each side" is in the line above
   const gridCls = `${live ? 'live' : 'edit'}${live && kind === 'timed' ? ' timed' : ''}`;
   const prev = live ? previousSets(app.state, b.exId) : [];
+  // From a program or template: the note under the target, and the "↑ 2.5 kg suggested" chip.
+  const bump = live && b.rx && !b.bumped && !b.collapsed ? suggestedIncrement(app.state, b) : null;
+  const extras = live && b.rx ? `${b.rx.note ? `<div class="rx-target-note">${esc(b.rx.note)}</div>` : ''}
+    ${bump && b.sets.some((x) => !x.done) ? `<button class="chip-suggest" data-act="bump" data-b="${b.key}" data-inc="${bump.inc}">↑ ${fmtNum(bump.inc, 2)} kg${bump.perSide ? ' per side' : ''} suggested</button>` : ''}` : '';
 
   const headBtn = live
     ? `<button class="ex-name" data-act="ex-collapse" data-b="${b.key}" aria-expanded="${!b.collapsed}">
@@ -93,9 +102,10 @@ function blockHTML(doc, b, which) {
       </div>
     </div>
     ${flag ? `<div class="fix">${v.level === 'error' ? 'Fix: ' : 'Check: '}${esc(v.issues.join(' · '))}</div>` : ''}
+    ${extras}
     ${b.collapsed ? '' : `<div class="sets">
       <div class="set-grid ${gridCls} sets-head"><span>Set</span>${live ? '<span>Previous</span>' : ''}<span>${kgHead}</span><span>${amountHead}</span>
-        ${live && kind === 'timed' ? `<span class="c" aria-label="Stopwatch">${icon('timer', 16)}</span>` : ''}
+        ${live && kind === 'timed' ? `<span class="c" aria-label="${b.rx?.seconds ? 'Countdown' : 'Stopwatch'}">${icon('timer', 16)}</span>` : ''}
         ${live ? `<span class="c" aria-label="Done">${icon('check', 16)}</span>` : ''}<span></span></div>
       ${b.sets.map((s, i) => setRowHTML(b, s, i, exv, prev[i], live, kind, doc)).join('')}
     </div>${sideNote}
@@ -115,23 +125,27 @@ function setRowHTML(b, s, i, ex, prev, live, kind, doc) {
         : prev.side != null ? `2×${fmtNum(prev.side, 2)} × ${prev.r}` : `${loadOf(prev) ? fmtNum(loadOf(prev), 2) : 'BW'} × ${prev.r}`;
   const noKg = weighted ? s.kg != null : s.kg != null && s.kg !== 0;
   const missing = !live && noKg && (kind === 'timed' ? s.sec == null : s.reps == null);
-  const running = live && doc?.stopwatch?.setKey === s.key;
+  const counting = live && doc?.countdown?.setKey === s.key;
+  const running = live && (doc?.stopwatch?.setKey === s.key || counting);
+  const amrap = live && b.rx?.amrapLast && i === b.sets.length - 1 && kind !== 'timed';
+  const range = rxRange(b.rx);
+  const cdTxt = counting ? `${fmtHold(countdownLeft(doc))}${doc.countdown.sides > 1 ? ` ${doc.countdown.side === 1 ? 'L' : 'R'}` : ''}` : '';
   const kgLabel = weighted ? 'Weight' : 'Added weight';
   const amountCell = kind === 'timed'
     ? `<button class="cell${missing ? ' missing' : ''}${running ? ' running' : ''}" data-act="edit-time" data-b="${b.key}" data-s="${s.key}" aria-label="Time, set ${i + 1}">
-        <span class="v${eff.typedSec || s.done || running ? '' : ' sug'}"${running ? ' data-sw-live' : ''}>${running ? fmtHold(stopwatchSeconds(doc)) : eff.sec ? fmtHold(eff.sec) : '—'}</span></button>`
+        <span class="v${eff.typedSec || s.done || running ? '' : ' sug'}"${counting ? ' data-cd-live' : running ? ' data-sw-live' : ''}>${counting ? cdTxt : running ? fmtHold(stopwatchSeconds(doc)) : eff.sec ? fmtHold(eff.sec) : '—'}</span></button>`
     : `<button class="cell${missing ? ' missing' : ''}" data-act="edit-reps" data-b="${b.key}" data-s="${s.key}" aria-label="Reps, set ${i + 1}">
-        <span class="v${eff.typedReps || s.done ? '' : ' sug'}">${eff.reps ?? '—'}</span></button>`;
+        <span class="v${eff.typedReps || s.done ? '' : ' sug'}">${amrap && !s.done && !eff.typedReps ? `${range ? range[0] : eff.reps}+` : eff.reps ?? '—'}</span></button>`;
   return `<div class="swipe" data-swipe="set-del" data-b="${b.key}" data-s="${s.key}">
     <div class="swipe-bg">Delete</div>
     <div class="swipe-fg set-grid ${live ? 'live' : 'edit'}${live && kind === 'timed' ? ' timed' : ''} set-row${live && s.done ? ' done' : ''}">
-      <span class="set-num">${i + 1}</span>
+      <span class="set-num">${i + 1}${amrap ? `<small class="amrap-tag" aria-label="as many reps as possible">${range ? range[0] : ''}+</small>` : ''}</span>
       ${live ? `<button class="set-prev" data-act="copy-prev" data-b="${b.key}" data-s="${s.key}" ${prev ? '' : 'disabled'} aria-label="Copy previous: ${esc(prevTxt)}">${esc(prevTxt)}</button>` : ''}
       <button class="cell" data-act="edit-kg" data-b="${b.key}" data-s="${s.key}" aria-label="${kgLabel}, set ${i + 1}">
         <span class="v${eff.typedKg || s.done ? '' : ' sug'}">${esc(kgShown)}</span>${kgSub ? `<span class="t">${kgSub}</span>` : ''}</button>
       ${amountCell}
-      ${live && kind === 'timed' ? `<button class="sw${running ? ' on' : ''}" data-act="sw" data-b="${b.key}" data-s="${s.key}" ${s.done && !running ? 'disabled' : ''}
-        aria-pressed="${running}" aria-label="${running ? 'Stop' : 'Start'} stopwatch, set ${i + 1}">${icon(running ? 'stop' : 'play', 20)}</button>` : ''}
+      ${live && kind === 'timed' ? `<button class="sw${running ? ' on' : ''}" data-act="${b.rx?.seconds ? 'cd' : 'sw'}" data-b="${b.key}" data-s="${s.key}" ${s.done && !running ? 'disabled' : ''}
+        aria-pressed="${running}" aria-label="${running ? 'Stop' : 'Start'} ${b.rx?.seconds ? 'countdown' : 'stopwatch'}, set ${i + 1}">${icon(running ? 'stop' : 'play', 20)}</button>` : ''}
       ${live ? `<button class="tick" data-act="tick" data-b="${b.key}" data-s="${s.key}" aria-pressed="${s.done}" aria-label="Complete set ${i + 1}">${icon('check', 22)}</button>` : ''}
       <button class="set-del" data-act="set-del" data-b="${b.key}" data-s="${s.key}" aria-label="Delete set ${i + 1}">${icon('trash', 18)}</button>
     </div></div>`;
@@ -232,9 +246,10 @@ function openRepsPad(el) {
   const { b, s, i, ex, which, live } = find(el);
   const placeholder = live ? effective(app.state, b, i).reps ?? ex.repMin : b.sets[i - 1]?.reps ?? ex.repMin ?? 8;
   const nextSet = b.sets[i + 1];
+  const r = rxRange(b.rx);
   openNumpad({
     title: `${ex.name} · Set ${i + 1}`,
-    label: `Target ${ex.repMin}–${ex.repMax} reps`,
+    label: r ? `Target ${r[0] === r[1] ? r[0] : `${r[0]}–${r[1]}`} reps${b.rx.amrapLast && i === b.sets.length - 1 ? ', as many as you can' : ''}` : `Target ${ex.repMin}–${ex.repMax} reps`,
     unit: 'reps',
     value: s.reps, placeholder,
     steps: [-1, 1],
@@ -305,6 +320,7 @@ actions['edit-reps'] = withMark('edit-reps', openRepsPad);
 actions['edit-time'] = (el) => {
   const { doc, s } = find(el);
   if (doc?.stopwatch?.setKey === s.key) return actions.sw(el); // tapping the running time stops it
+  if (doc?.countdown?.setKey === s.key) return actions.cd(el);
   openTimePad(el);
   markEditing('edit-time', s.key);
 };
@@ -334,11 +350,71 @@ onTick(() => {
   if (el && app.state.draft?.stopwatch) el.textContent = fmtHold(stopwatchSeconds(app.state.draft));
 });
 
+/**
+ * ▶ on a prescribed hold: count down from the target (the typed time, else the target). At 0 it
+ * vibrates and ticks the set; "each side" runs twice with a "Switch sides" cue. ■ stops it.
+ */
+actions.cd = (el) => {
+  const { doc, b, s, i, which } = find(el);
+  if (!s || which !== 'draft') return;
+  if (doc.countdown?.setKey === s.key) {
+    doc.countdown = null;
+    save(which);
+    rerender();
+    return toast('Countdown stopped');
+  }
+  const total = effective(app.state, b, i).sec || b.rx?.seconds;
+  if (!(total > 0)) return toast('Enter a time first');
+  if (doc.rest) stopRest();
+  startCountdown(doc, b.key, s.key, total, b.rx?.perSide ? 2 : 1);
+  haptic(10);
+  save(which);
+  rerender();
+};
+
+function countdownTick() {
+  const w = app.state.draft;
+  if (!w?.countdown) return;
+  const { blockKey } = w.countdown;
+  const res = advanceCountdown(app.state, w);
+  if (res === 'switch') {
+    haptic([200, 100, 200]);
+    playSound('warn', app.state.settings.restSound?.volume ?? 0.8);
+    toast('Switch sides');
+    commit();
+    return rerender();
+  }
+  if (res === 'done') {
+    const b = w.exercises.find((x) => x.key === blockKey);
+    haptic([250, 120, 250]);
+    commit();
+    if (b) startRest(restFor(app.state, b.exId, b), b.exId);
+    rerender();
+    return toast('Hold done');
+  }
+  const el = document.querySelector('[data-cd-live]');
+  if (el) el.textContent = `${fmtHold(countdownLeft(w))}${w.countdown.sides > 1 ? ` ${w.countdown.side === 1 ? 'L' : 'R'}` : ''}`;
+}
+onTick(countdownTick);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) countdownTick(); });
+
+/** "↑ 2.5 kg suggested": adds the step to every unticked set of the exercise. */
+actions.bump = (el) => {
+  const { b, which } = find(el);
+  if (!b) return;
+  applyIncrement(app.state, b, Number(el.dataset.inc));
+  save(which);
+  haptic(5);
+  rerender();
+  toast(`Added ${fmtNum(Number(el.dataset.inc), 2)} kg to the sets left`);
+};
+
 /** Delete a set (button or swipe), with an Undo that puts it back exactly. */
 actions['set-del'] = (el) => {
   const { doc, b, s, which } = find(el);
   if (!s) return;
   if (doc.stopwatch?.setKey === s.key) doc.stopwatch = null;
+  if (doc.countdown?.setKey === s.key) doc.countdown = null;
   const undo = removeSet(doc, b.key, s.key);
   save(which);
   haptic(10);
@@ -388,7 +464,7 @@ actions['ex-menu'] = (el) => {
     <div class="list" style="margin-top:16px">
       ${row(idx === 0 ? ' disabled' : '', `data-act="ex-move" ${d} data-d="-1"`, 'arrowUp', 'Move up')}
       ${row(idx === doc.exercises.length - 1 ? ' disabled' : '', `data-act="ex-move" ${d} data-d="1"`, 'arrowDown', 'Move down')}
-      ${live ? '' : row('', `data-act="ex-fix" ${d}`, 'repeat', 'Change exercise')}
+      ${live ? row('', `data-act="ex-replace" ${d}`, 'swap', 'Replace exercise') : row('', `data-act="ex-fix" ${d}`, 'repeat', 'Change exercise')}
       ${real ? `<a class="li" href="#exercise/${real.id}" data-act="sheet-nav"><span class="li-icon">${icon('sliders', 24)}</span>
         <div class="li-main"><div class="li-title">Exercise settings</div><div class="li-sub">${esc(exerciseSummary(real))}</div></div></a>` : ''}
     </div>
@@ -398,13 +474,79 @@ actions['ex-menu'] = (el) => {
 actions['sheet-nav'] = (el) => { closeSheet(); go(el.getAttribute('href')); };
 
 actions['ex-rest'] = (el) => {
-  const { b } = find(el);
+  const { b, which } = find(el);
   const ex = exById(b.exId);
-  ex.rest = Number(el.dataset.sec);
+  const sec = Number(el.dataset.sec);
+  // A program's rest is for this workout only; otherwise it is the exercise's own rest.
+  if (b.rest != null && which === 'draft') { b.rest = sec; commit(); closeSheet(); rerender(); return toast(`Rest this workout: ${fmtRest(sec)}`); }
+  ex.rest = sec;
   commit();
   closeSheet();
   rerender();
   toast(`Rest for ${ex.name}: ${fmtRest(ex.rest)}`);
+};
+
+/* ------------------------------------------------------------------ */
+/* Replace exercise (live workout)                                     */
+/* ------------------------------------------------------------------ */
+
+/** Similar first (catalog entries with the same movement pattern, then your exercises in the same
+ *  muscle group), then the whole library, filtered by the search box. */
+function replaceList(b, q = '') {
+  const lib = libraryNow();
+  const cur = exById(b.exId);
+  const st = app.state;
+  const seen = new Set([b.exId]);
+  const similar = [];
+  const cat = lib ? catalogOf(st, lib, { exId: b.exId }) : null;
+  if (cat && lib) {
+    for (const [key, c] of Object.entries(lib.exercises)) {
+      if (c.pattern !== cat.pattern || c === cat) continue;
+      const mine = findCatalogMatch(st.exercises, lib, key);
+      const id = mine ? mine.id : `cat:${key}`;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      similar.push({ id, name: mine ? mine.name : c.name, sub: mine ? mine.group : `${c.equipment[0].toUpperCase()}${c.equipment.slice(1)} · new to your library` });
+    }
+  }
+  for (const e of st.exercises) if (cur && e.group === cur.group && !seen.has(e.id)) { seen.add(e.id); similar.push({ id: e.id, name: e.name, sub: e.group }); }
+  const k = nameKey(q);
+  const match = (x) => !k || nameKey(x.name).includes(k);
+  const all = st.exercises.filter((e) => e.id !== b.exId && match(e) && (!similar.some((x) => x.id === e.id) || k))
+    .sort((x, y) => x.name.localeCompare(y.name)).map((e) => ({ id: e.id, name: e.name, sub: e.group }));
+  const item = (x) => `<button class="li" data-act="rep-pick" data-doc="draft" data-b="${b.key}" data-ex="${esc(x.id)}">
+      <div class="li-main"><div class="li-title">${esc(x.name)}</div>${x.sub ? `<div class="li-sub">${esc(x.sub)}</div>` : ''}</div></button>`;
+  const sim = k ? similar.filter(match) : similar;
+  return `${sim.length ? `<div class="section-title">Similar</div><div class="list">${sim.map(item).join('')}</div>` : ''}
+    <div class="section-title">${k ? 'Matches' : 'All exercises'}</div>
+    ${all.length ? `<div class="list">${all.map(item).join('')}</div>` : '<p class="empty">No exercise with that name.</p>'}`;
+}
+
+actions['ex-replace'] = (el) => {
+  const { b, ex } = find(el);
+  closeSheet();
+  const open = () => openSheet(`<div class="sheet-title">Replace ${esc(ex.name)}</div>
+    <p class="muted small">Keeps ${b.sets.length} set${b.sets.length === 1 ? '' : 's'} and the rest time; weight and reps start empty.</p>
+    <input class="input" type="search" placeholder="Search exercises" data-input="rep-search" data-doc="draft" data-b="${b.key}" autocomplete="off" aria-label="Search exercises">
+    <div id="rep-list">${replaceList(b)}</div>`, { label: `Replace ${ex.name}`, tall: true });
+  if (libraryNow()) open(); else loadLibrary().then(open, open);
+};
+inputs['rep-search'] = (el) => {
+  const { b } = find(el);
+  const box = document.getElementById('rep-list');
+  if (b && box) box.innerHTML = replaceList(b, el.value);
+};
+actions['rep-pick'] = (el) => {
+  const { doc, b, ex } = find(el);
+  if (!b) return;
+  let exId = el.dataset.ex;
+  if (exId.startsWith('cat:')) exId = resolveCatalog(app.state, libraryNow(), exId.slice(4), b.rx || {}).exId;
+  const before = ex.name;
+  replaceExercise(app.state, doc, b.key, exId);
+  commit();
+  closeSheet();
+  rerender();
+  toast(`Replaced ${before} → ${exById(exId)?.name}`);
 };
 
 actions['ex-move'] = (el) => {

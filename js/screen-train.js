@@ -152,7 +152,7 @@ function workoutBarHTML(w, c) {
 
 function renderActive(w) {
   const c = workoutCounts(app.state, w, bodyWeightOn(app.state, w.date));
-  const title = w.exercises.length ? sessionTitle(app.state, { entries: w.exercises.map((b) => ({ exId: b.exId, sets: b.sets })) }) : 'Workout';
+  const title = w.sessionName || (w.exercises.length ? sessionTitle(app.state, { entries: w.exercises.map((b) => ({ exId: b.exId, sets: b.sets })) }) : 'Workout');
   document.getElementById('app').innerHTML = `
     ${workoutBarHTML(w, c)}
     ${head({ title })}

@@ -20,7 +20,7 @@
  * null kg / reps / sec = not typed yet: the UI shows a suggestion (last time's set) and ticking uses it.
  */
 
-import { exerciseHistory, setLoad } from './stats.js';
+import { exerciseHistory, setLoad, progressionAdvice } from './stats.js';
 import { kindOf, holdRange, restGroupOf, isMobility } from './library.js';
 import { uid } from './util.js';
 
@@ -328,4 +328,101 @@ export function moveBlock(w, blockKey, d) {
   if (i < 0 || j < 0 || j >= w.exercises.length) return false;
   [w.exercises[i], w.exercises[j]] = [w.exercises[j], w.exercises[i]];
   return true;
+}
+
+/* ------------------------------------------------------------------ */
+/* Programs and templates: suggested weight, replacing, countdown      */
+/* ------------------------------------------------------------------ */
+
+/**
+ * "↑ 2.5 kg suggested": when the advice engine says add weight (every working set reached the
+ * top of the PROGRAM's rep range last time). Returns { inc, perSide } in the block's kg units, or
+ * null. Only for blocks started from a program or template, and never applied by itself.
+ */
+export function suggestedIncrement(state, block) {
+  const rx = block.rx;
+  const range = rxRange(rx);
+  if (!range) return null;
+  const ex = exOf(state, block.exId);
+  const kind = kindOf(ex);
+  if (!ex || kind === 'timed' || isMobility(ex)) return null;
+  const h = exerciseHistory(state, block.exId);
+  if (!h.length) return null;
+  const { entry } = h[h.length - 1];
+  const adv = progressionAdvice(entry, { ...ex, repMin: range[0], repMax: range[1] }, h.slice(0, -1), state.settings);
+  if (adv.kind !== 'add-weight') return null;
+  const st = state.settings || {};
+  if (kind === 'bodyweight_reps') {
+    const top = Math.max(...entry.sets.map((x) => x.w || 0));
+    return { inc: top < 0 ? Math.min(5, -top) : 2.5, perSide: false };
+  }
+  const top = entry.sets.reduce((a, x) => (setLoad(x, ex) > setLoad(a, ex) ? x : a), entry.sets[0]);
+  if (top.side != null) return { inc: ex.equip === 'hexbar' ? (top.side < 40 ? 5 : 2.5) : st.sideStep || 2.5, perSide: true };
+  if (!top.w) return null; // "add load": no number to suggest
+  return { inc: ex.equip === 'dumbbell' ? st.dumbbellStep || 2.5 : st.weightStep || 2.5, perSide: false };
+}
+
+/** Apply the suggestion: add inc to every unticked set (on top of what it would be). */
+export function applyIncrement(state, block, inc) {
+  block.sets.forEach((s, i) => {
+    if (s.done) return;
+    const base = effective(state, block, i).kg ?? 0;
+    s.kg = Math.round((base + inc) * 100) / 100;
+  });
+  block.bumped = true;
+}
+
+/**
+ * Replace exercise: same number of sets and the same rest, weight and reps cleared. The block
+ * remembers the exercise it had in the plan (replacedFrom) for "You changed this session".
+ * A timed <-> reps change switches the target too.
+ */
+export function replaceExercise(state, w, blockKey, exId) {
+  const b = w.exercises.find((x) => x.key === blockKey);
+  if (!b || b.exId === exId) return false;
+  if (w.stopwatch?.blockKey === b.key) w.stopwatch = null;
+  if (w.countdown?.blockKey === b.key) w.countdown = null;
+  const from = b.replacedFrom || b.exId;
+  if (from === exId) delete b.replacedFrom; else b.replacedFrom = from;
+  b.exId = exId;
+  b.sets = b.sets.map(() => emptySet());
+  delete b.bumped;
+  if (b.rx) {
+    const ex = exOf(state, exId);
+    const timed = kindOf(ex) === 'timed';
+    const rx = { ...b.rx, exId };
+    if (timed && !rx.seconds) { delete rx.reps; delete rx.amrapLast; rx.seconds = ex?.holdMin ?? 30; }
+    if (!timed && rx.seconds) { delete rx.seconds; rx.reps = [ex?.repMin ?? 8, ex?.repMax ?? 12]; }
+    b.rx = rx;
+  }
+  return true;
+}
+
+/**
+ * Countdown for a prescribed hold (▶ on a program's timed set). Per side: it runs twice, with a
+ * "Switch sides" cue in between. Times are absolute, so it survives the phone sleeping.
+ * w.countdown = { blockKey, setKey, total: s, endAt: ms, side: 1|2, sides: 1|2 }
+ */
+export function startCountdown(w, blockKey, setKey, total, sides = 1, now = Date.now()) {
+  if (w.stopwatch) stopStopwatch(w, now);
+  w.countdown = { blockKey, setKey, total, endAt: now + total * 1000, side: 1, sides };
+}
+
+export const countdownLeft = (w, now = Date.now()) => (w?.countdown ? Math.max(0, Math.ceil((w.countdown.endAt - now) / 1000)) : 0);
+
+/**
+ * Move the countdown on. Returns 'switch' (first side over), 'done' (the set is ticked with the
+ * target time), or null. Never more than one step per call.
+ */
+export function advanceCountdown(state, w, now = Date.now()) {
+  const cd = w.countdown;
+  if (!cd || now < cd.endAt) return null;
+  if (cd.side < cd.sides) { cd.side += 1; cd.endAt = Math.max(cd.endAt, now - 1000) + cd.total * 1000; return 'switch'; }
+  w.countdown = null;
+  const b = w.exercises.find((x) => x.key === cd.blockKey);
+  const set = b?.sets.find((x) => x.key === cd.setKey);
+  if (!set) return null;
+  set.sec = cd.total;
+  if (!set.done) toggleSet(state, w, b.key, set.key);
+  return 'done';
 }

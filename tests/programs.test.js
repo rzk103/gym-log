@@ -266,3 +266,57 @@ test('the hard-run flag ignores mobility drills: a Cossack squat is not a leg da
 test('the plan of a workout is its starting structure', () => {
   assert.deepEqual(planOf([{ exId: 'a', sets: 3, reps: 5 }]), [{ exId: 'a', sets: 3 }]);
 });
+
+/* ---------- live workout helpers (B5, B6) ---------- */
+import { suggestedIncrement, applyIncrement, replaceExercise, startCountdown, advanceCountdown, countdownLeft, effective } from '../js/workout.js';
+
+test('"↑ 2.5 kg suggested" uses the program\'s rep range and is only applied when asked', () => {
+  const st = fresh();
+  st.sessions.push({ id: 'h', date: '2026-12-01', createdAt: 1, entries: [{ exId: 'lat-machine', sets: [{ w: 60, r: 10 }, { w: 60, r: 10 }, { w: 60, r: 10 }] }] });
+  const mk = (reps) => workoutFromPrescriptions(st, [{ exId: 'lat-machine', sets: 3, reps, rest: 90 }], '2026-12-15', {}, 0).exercises[0];
+  assert.equal(suggestedIncrement(st, mk([8, 12])), null, '10 is not the top of 8–12');
+  const b = mk([6, 10]);
+  assert.deepEqual(suggestedIncrement(st, b), { inc: 2.5, perSide: false }, 'top of 6–10 reached on every set');
+  assert.equal(effective(st, b, 0).kg, 60, 'nothing applied by itself');
+  b.sets[0].done = true; b.sets[0].kg = 60; b.sets[0].reps = 10;
+  applyIncrement(st, b, 2.5);
+  assert.deepEqual(b.sets.map((s) => s.kg), [60, 62.5, 62.5], 'unticked sets only');
+  // per side
+  st.sessions.push({ id: 'h2', date: '2026-12-02', createdAt: 2, entries: [{ exId: 'smith-squat', sets: [{ side: 30, r: 5 }, { side: 30, r: 5 }] }] });
+  const sq = workoutFromPrescriptions(st, [{ exId: 'smith-squat', sets: 2, reps: 5, rest: 180 }], '2026-12-15', {}, 0).exercises[0];
+  assert.deepEqual(suggestedIncrement(st, sq), { inc: 2.5, perSide: true });
+});
+
+test('Replace exercise keeps sets and rest, clears values, switches reps <-> time, and is a structure change', () => {
+  const st = fresh();
+  const w = workoutFromPrescriptions(st, [{ exId: 'lat-machine', sets: 4, reps: [8, 12], rest: 75, note: 'x' }], '2026-12-15', {}, 0);
+  const b = w.exercises[0];
+  b.sets[0].kg = 50; b.sets[0].done = true;
+  replaceExercise(st, w, b.key, 'pull-up');
+  assert.deepEqual([b.exId, b.replacedFrom, b.sets.length, b.rest], ['pull-up', 'lat-machine', 4, 75]);
+  assert.ok(b.sets.every((s) => s.kg == null && s.reps == null && !s.done));
+  assert.deepEqual(structureDiff(w.plan, w.exercises).changes.map((c) => c.type), ['replaced']);
+  replaceExercise(st, w, b.key, 'plank');
+  assert.equal(b.replacedFrom, 'lat-machine', 'still the original');
+  assert.equal(b.rx.seconds, 30);
+  assert.equal(b.rx.reps, undefined);
+  replaceExercise(st, w, b.key, 'lat-machine');
+  assert.equal(b.replacedFrom, undefined, 'back to the original: no change');
+  assert.deepEqual(b.rx.reps, [8, 12]);
+  assert.equal(structureDiff(w.plan, w.exercises).changed, false);
+});
+
+test('countdown: per side runs twice, then ticks the set with the target time', () => {
+  const st = fresh();
+  const w = workoutFromPrescriptions(st, [{ exId: 'side-plank', sets: 2, seconds: 30, perSide: true, rest: 30 }], '2026-12-15', {}, 0);
+  const b = w.exercises[0];
+  startCountdown(w, b.key, b.sets[0].key, 30, 2, 1000);
+  assert.equal(countdownLeft(w, 11_000), 20);
+  assert.equal(advanceCountdown(st, w, 20_000), null);
+  assert.equal(advanceCountdown(st, w, 31_000), 'switch');
+  assert.equal(w.countdown.side, 2);
+  assert.equal(advanceCountdown(st, w, 50_000), null);
+  assert.equal(advanceCountdown(st, w, 61_500), 'done');
+  assert.equal(w.countdown, null);
+  assert.deepEqual([b.sets[0].sec, b.sets[0].done, b.sets[1].done], [30, true, false]);
+});

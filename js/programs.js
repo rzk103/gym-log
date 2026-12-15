@@ -73,8 +73,10 @@ export const MUSCLE_GROUP = {
 const MODE_KIND = { weight_reps: 'weight_reps', reps: 'bodyweight_reps', time: 'timed' };
 const EQUIP = { barbell: 'barbell', 'ez bar': 'barbell', 'hex bar': 'barbell', dumbbell: 'dumbbell', kettlebell: 'dumbbell', cable: 'cable', machine: 'machine' };
 
-/** Name key for matching: case, accents, punctuation and "(per side)"-style notes ignored. */
-export const nameKey = (n) => normalizeText(String(n || '').replace(/\([^)]*\)/g, ' ')).replace(/[^a-z0-9]+/g, '');
+/** Name key for matching: case, accents, punctuation, plurals ("Pull ups" = "Pull-Up") and
+ *  "(per side)"-style notes ignored. */
+export const nameKey = (n) => normalizeText(String(n || '').replace(/\([^)]*\)/g, ' '))
+  .split(/[^a-z0-9]+/).map((w) => (w.length >= 3 ? w.replace(/s$/, '') : w)).join('');
 
 /**
  * Find the library exercise for a catalog key, or null. In order:

@@ -118,9 +118,10 @@ export function weekInProgress(weekly, today) {
 
 /**
  * A short name for a gym session from its muscle groups, most sets first: "Back & Legs",
- * "Chest & Triceps +1". Sessions have no names of their own.
+ * "Chest & Triceps +1". A session started from a program or template keeps that name ("Pull A · Deadlift").
  */
 export function sessionTitle(state, session) {
+  if (session.sessionName) return session.sessionName;
   const n = new Map();
   for (const e of session.entries) {
     const g = state.exercises.find((x) => x.id === e.exId)?.group;

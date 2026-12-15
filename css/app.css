@@ -760,3 +760,14 @@ button.rep-row:active { background: var(--surface-high); }
 .plan-note { margin-top: var(--space-2); padding: var(--space-1-5) var(--space-2); border-radius: var(--radius-lg); background: var(--surface); }
 .plan-note .t { font: var(--headline); }
 .plan-note .s { margin-top: 2px; font: var(--subhead); color: var(--mute); }
+/* Live workout from a program or template */
+.rx-target-note { padding: 0 var(--space-0-5); font: var(--footnote); color: var(--ash); }
+.chip-suggest {
+  display: inline-flex; align-items: center; min-height: 36px; margin: var(--space-1) 0 0 var(--space-0-5); padding: 0 var(--space-1-5);
+  border-radius: var(--radius-full); background: var(--surface-raised); color: var(--ink); font: 600 14px/1 var(--font); font-variant-numeric: tabular-nums;
+}
+.chip-suggest:active { background: var(--surface-high); }
+.set-num { position: relative; }
+.amrap-tag { display: block; font: 600 10px/1 var(--font); color: var(--mute); letter-spacing: .02em; }
+.sheet-panel input[type="search"] { margin-top: var(--space-1); }
+.cell.running .v { font-size: 15px; }
