@@ -169,6 +169,7 @@ export function renderTemplateEdit(id = 'new') {
     const t = isNew ? null : tplById(id);
     if (!isNew && !t) { go('#programs'); return; }
     ed = app.ui.tplEdit = { id, name: t?.name || '', exercises: clone(t?.exercises || []) };
+    ed.orig = JSON.stringify({ name: ed.name, exercises: ed.exercises }); // to tell whether anything was changed (see app.js)
   }
   app.ui.rxList = ed.exercises;
   document.getElementById('app').innerHTML = `

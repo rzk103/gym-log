@@ -5,8 +5,8 @@
  *   #session-edit/<programId>:<sessionId>   one session: name, type, minutes, then its exercises
  *                                  (the shared prescription editor) or, for a run, type/duration/note
  *
- * Edits go to a working copy (app.ui.progEdit) and are saved only by Save. Going back to
- * Programs drops unsaved edits. Built-in programs are never edited: Customize copies them first.
+ * Edits go to a working copy (app.ui.progEdit) and are saved only by Save. Leaving the editor
+ * drops unsaved edits, with an Undo toast that brings them back (app.js). Built-in programs are never edited: Customize copies them first.
  */
 
 import { app, actions, inputs, changes, commit, rerender, go, toast, haptic, withUndo, openSheet, closeSheet } from './core.js';
@@ -37,6 +37,7 @@ function working(id) {
     if (!p) return null;
     ed = { id, isNew: false, p: clone(p) };
   }
+  ed.orig = JSON.stringify(ed.p); // to tell whether anything was changed (see app.js)
   app.ui.progEdit = ed;
   return ed;
 }

@@ -13,7 +13,7 @@
  * Old v1 links (#log, #library, #weight) are redirected.
  */
 
-import { setRender, closeSheet, sheetIsOpen } from './core.js';
+import { app, setRender, closeSheet, sheetIsOpen, toast, go } from './core.js';
 import { initSwipe } from './swipe.js';
 import { initRest } from './rest.js';
 import { renderTrain } from './screen-train.js';
@@ -53,8 +53,34 @@ function parseHash() {
   return { name: ROUTES[name] ? name : 'train', arg: arg ? decodeURIComponent(arg) : undefined };
 }
 
+/**
+ * The template and program editors keep a working copy until Save. Leaving one for any other
+ * screen drops the copy; if it had changes, an Undo toast brings them back (no confirm dialog).
+ */
+const EDITORS = [
+  { key: 'tplEdit', routes: ['template-edit'], changed: (ed) => JSON.stringify({ name: ed.name, exercises: ed.exercises }) !== ed.orig,
+    href: (ed) => `#template-edit/${ed.id}`, name: (ed) => ed.name.trim() || 'the new workout' },
+  { key: 'progEdit', routes: ['program-edit', 'session-edit'], changed: (ed) => JSON.stringify(ed.p) !== ed.orig,
+    href: (ed) => `#program-edit/${ed.id}`, name: (ed) => ed.p.name.trim() || 'the new program' },
+];
+function leaveEditors(name) {
+  const lost = [];
+  for (const e of EDITORS) {
+    const ed = app.ui[e.key];
+    if (!ed || e.routes.includes(name)) continue;
+    app.ui[e.key] = null;
+    if (e.changed(ed)) lost.push([e, ed]);
+  }
+  if (!lost.length) return;
+  const [e, ed] = lost[0];
+  toast(`Changes to ${e.name(ed)} not saved`, {
+    undo: () => { for (const [x, d] of lost) app.ui[x.key] = d; go(e.href(ed)); },
+  });
+}
+
 function render() {
   const { name, arg } = parseHash();
+  leaveEditors(name);
   const route = ROUTES[name];
   document.title = `${route.title} · Gym Log`;
   document.body.classList.toggle('fullscreen', !!route.full);
