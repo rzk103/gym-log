@@ -3,7 +3,7 @@
  * and the body-weight calorie rule. Pure functions over the state object (no DOM).
  */
 
-import { MAJOR_GROUPS, kindOf, holdRange } from './library.js';
+import { MAJOR_GROUPS, kindOf, holdRange, isMobility } from './library.js';
 import { addDays, daysBetween, weekStart, roundTo, fmtNum } from './util.js';
 
 /* ------------------------------------------------------------------ */
@@ -120,6 +120,8 @@ export function entryStats(entry, ex, bw = 0) {
     bestE1rm = Math.max(bestE1rm, e1rm(load, s.r));
   }
   if (topLoad === -Infinity) topLoad = 0;
+  // Stretches and drills are not strength work: no volume, no estimated 1RM.
+  if (isMobility(ex)) { volume = 0; bestE1rm = 0; }
   return { kind, volume, topLoad, bestE1rm, reps, tut, bestHold, bestReps, sets: entry.sets.length };
 }
 
@@ -187,6 +189,7 @@ export function historyBefore(state, exId, session) {
  */
 export function findPRs(entry, ex, prior) {
   if (!prior.length) return { firstTime: true, list: [] };
+  if (isMobility(ex)) return { firstTime: false, list: [] }; // no records for stretches and drills
   const kind = kindOf(ex);
   if (kind !== 'weight_reps') return { firstTime: false, list: typedPRs(entry, ex, prior, kind) };
   const list = [];
@@ -272,6 +275,7 @@ export function belowRange(entry, ex) {
  * @returns { kind: 'add-weight'|'drop'|'add-reps', text }
  */
 export function progressionAdvice(entry, ex, prior, settings) {
+  if (isMobility(ex)) return { kind: 'mobility', short: '', text: 'Mobility: hold or repeat as prescribed' };
   const kind = kindOf(ex);
   if (kind === 'timed') return holdAdvice(entry, ex, prior);
   if (kind === 'bodyweight_reps') return bodyweightAdvice(entry, ex, prior);
@@ -387,7 +391,7 @@ function holdAdvice(entry, ex, prior) {
  */
 export function compareVolume(entry, ex, prior, state = null, date = null) {
   const prev = prior[prior.length - 1];
-  if (!prev) return null;
+  if (!prev || isMobility(ex)) return null;
   const timed = kindOf(ex) === 'timed';
   const key = timed ? 'tut' : 'volume';
   const a = entryStats(entry, ex, bodyWeightOn(state, date))[key];
@@ -400,12 +404,15 @@ export function compareVolume(entry, ex, prior, state = null, date = null) {
 /* Sets per muscle group & weekly check                                */
 /* ------------------------------------------------------------------ */
 
-/** Hard sets per muscle group. Timed holds (plank, dead hang…) are not counted as hard sets. */
+/** Sets that count as strength work: not timed holds, not mobility drills. */
+export const countsForStrength = (ex) => !isMobility(ex) && kindOf(ex) !== 'timed';
+
+/** Hard sets per muscle group. Timed holds (plank, dead hang…) and mobility drills are not hard sets. */
 export function setsPerGroup(sessions, exById) {
   const out = {};
   for (const s of sessions) {
     for (const e of s.entries) {
-      if (kindOf(exById[e.exId]) === 'timed') continue;
+      if (!countsForStrength(exById[e.exId])) continue;
       const g = exById[e.exId]?.group || 'Other';
       out[g] = (out[g] || 0) + e.sets.length;
     }
@@ -421,7 +428,9 @@ export function weeklyCheck(state, date) {
   const exById = Object.fromEntries(state.exercises.map((e) => [e.id, e]));
   const from = weekStart(date);
   const to = addDays(from, 6);
-  const sessions = state.sessions.filter((s) => s.date >= from && s.date <= to);
+  const all = state.sessions.filter((s) => s.date >= from && s.date <= to);
+  // Mobility sessions are counted on their own, not as gym sessions.
+  const sessions = all.filter((s) => s.kind !== 'mobility');
   const perGroup = setsPerGroup(sessions, exById);
   // Count training DAYS: two sessions logged on the same date are one session for the targets.
   const legDays = new Set(sessions.filter((s) => s.entries.some((e) => exById[e.exId]?.group === 'Legs')).map((s) => s.date)).size;
@@ -434,6 +443,7 @@ export function weeklyCheck(state, date) {
   return {
     from, to,
     sessions: n,
+    mobility: all.length - sessions.length,
     sessionsStatus: n < 3 ? 'low' : n > 4 ? 'high' : 'ok',
     groups,
     otherGroups: Object.entries(perGroup).filter(([g]) => !MAJOR_GROUPS.includes(g)).map(([group, sets]) => ({ group, sets })),

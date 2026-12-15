@@ -292,7 +292,8 @@ export function weeklyLoad(state, date) {
   hardRunFlags.sort((a, b) => (a.run.startLocal < b.run.startLocal ? -1 : 1));
   return {
     from, to,
-    gymDays: new Set(sessions.map((s) => s.date)).size,
+    gymDays: new Set(sessions.filter((s) => s.kind !== 'mobility').map((s) => s.date)).size,
+    mobility: sessions.filter((s) => s.kind === 'mobility').length,
     cardioCount: cardio.length,
     cardioMinutes: cardio.reduce((a, c) => a + minutesOf(c.durationSec), 0),
     byType,

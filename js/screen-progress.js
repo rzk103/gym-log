@@ -6,11 +6,12 @@ import { app, actions, rerender, exById } from './core.js';
 import { head, openExercisePicker } from './ui.js';
 import { lineChart, CHART_INK, CHART_MUTE } from './chart.js';
 import { exerciseHistory, entryStats, sortedSessions, bestSet, fmtSetShort, fmtHold, bodyWeightOn, setLoad } from './stats.js';
-import { kindOf } from './library.js';
+import { kindOf, isMobility } from './library.js';
 import { renderCardioProgress } from './progress-cardio.js';
 import { fmtDate, fmtNum, esc, today, addDays } from './util.js';
 
-const trainedIds = () => app.state.exercises.filter((e) => exerciseHistory(app.state, e.id).length).map((e) => e.id);
+// Stretches and drills have no strength chart (spec B10).
+const trainedIds = () => app.state.exercises.filter((e) => !isMobility(e) && exerciseHistory(app.state, e.id).length).map((e) => e.id);
 
 const VIEWS = { strength: 'Strength', cardio: 'Cardio' };
 const viewSeg = (view) => `<div class="seg" role="radiogroup" aria-label="Progress view">${Object.entries(VIEWS).map(([k, l]) =>

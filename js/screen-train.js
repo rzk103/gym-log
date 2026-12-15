@@ -80,10 +80,11 @@ function thisWeekHTML(st) {
     .reduce((a, c) => a + (c.durationSec || 0), 0);
   const parts = [
     wk.sessions ? `${wk.sessions} gym` : '',
+    wk.mobility ? `${wk.mobility} mobility` : '',
     ...Object.entries(load.byType).filter(([, v]) => v.count).map(([k, v]) => `${v.count} ${k}`),
     gymSec + cardioSec ? fmtDuration(gymSec + cardioSec) : '',
   ].filter(Boolean);
-  const total = wk.sessions + load.cardioCount;
+  const total = wk.sessions + wk.mobility + load.cardioCount;
   const max = Math.max(12, ...wk.groups.map((g) => g.sets));
   const muscles = wk.sessions ? `<div class="wk-muscles">
       <div class="t-caption">Hard sets per muscle</div>

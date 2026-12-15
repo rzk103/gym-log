@@ -250,6 +250,8 @@ export function finishWorkout(state, w, now = Date.now()) {
       id: uid(), date: w.date, createdAt: now,
       ...(w.startedAt ? { startedAt: w.startedAt, finishedAt: now } : {}),
       kind: mobility ? 'mobility' : 'gym',
+      // Mobility report: "holds and drills done out of the total" needs the total.
+      ...(mobility ? { setsPlanned: entries.reduce((a, e) => a + e.sets.length, 0) + unticked } : {}),
       programRef: w.programRef || null,
       ...(w.programRef ? { programName: w.programName || null, sessionName: w.sessionName || null } : {}),
       entries,

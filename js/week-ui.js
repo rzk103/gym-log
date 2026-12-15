@@ -33,6 +33,7 @@ export function weekLoadHTML(date, extra = '') {
     <div class="list">
       ${progRow}
       ${row('dumbbell', 'Gym', `<b>${wk.gymDays}</b> <span class="muted">of 3–4 sessions</span>`)}
+      ${wk.mobility ? row('mobility', 'Mobility', `<b>${wk.mobility}</b> <span class="muted">session${wk.mobility === 1 ? '' : 's'}</span>`) : ''}
       ${typeRow('run', 'run', 'Run', t.run.km ? `${fmtNum(t.run.km, 2)} km` : '')}
       ${typeRow('swim', 'swim', 'Swim', t.swim.m ? `${t.swim.m} m` : '')}
       ${typeRow('golf', 'golf', 'Golf', t.golf.holes ? `${t.golf.holes} holes` : '')}

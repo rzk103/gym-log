@@ -411,3 +411,61 @@ test('templates: from a finished workout (its exercises and set counts) and star
   startProgram(st, 'builtin', 'reddit-ppl');
   assert.equal(advanceAfter(st, lib, saved.programRef), false);
 });
+
+/* ---------- B10: mobility out of the strength numbers ---------- */
+
+import { entryStats, findPRs, setsPerGroup, weeklyCheck, progressionAdvice } from '../js/stats.js';
+import { buildReport, reportText } from '../js/report.js';
+
+test('B10: mobility drills and timed holds stay out of volume, 1RM, PRs, hard sets and the gym count', () => {
+  const st = fresh();
+  const cossack = resolveCatalog(st, lib, 'cossack-squat').exId; // a reps-based mobility drill
+  const cx = st.exercises.find((e) => e.id === cossack);
+  assert.equal(cx.group, 'Mobility');
+  const big = { exId: cossack, sets: [{ w: 20, r: 10 }, { w: 20, r: 10 }] };
+  assert.equal(entryStats(big, cx, 80).volume, 0);
+  assert.equal(entryStats(big, cx, 80).bestE1rm, 0);
+  assert.deepEqual(findPRs(big, cx, [{ entry: { exId: cossack, sets: [{ w: 0, r: 5 }] } }]).list, []);
+  assert.equal(progressionAdvice(big, cx, [], st.settings).kind, 'mobility');
+  const byId = Object.fromEntries(st.exercises.map((e) => [e.id, e]));
+  const gym = { id: 'g', date: '2026-12-15', kind: 'gym', entries: [big, { exId: 'plank', sets: [{ t: 60 }] }, { exId: 'leg-extension', sets: [{ w: 40, r: 10 }] }] };
+  assert.deepEqual(setsPerGroup([gym], byId), { Legs: 1 });
+  st.sessions.push(gym, { id: 'm', date: '2026-12-16', kind: 'mobility', setsPlanned: 4, entries: [{ exId: cossack, sets: [{ w: 0, r: 8 }] }] });
+  const wk = weeklyCheck(st, '2026-12-16');
+  assert.equal(wk.sessions, 1, 'the mobility session is not a gym session');
+  assert.equal(wk.mobility, 1);
+  assert.equal(weeklyLoad(st, '2026-12-16').gymDays, 1);
+  const rep = buildReport(st, gym);
+  assert.equal(rep.totalVolume, 400);
+});
+
+test('B10: mobility report: holds and drills done out of the total, no PR or advice; finish records the total', () => {
+  const st = fresh();
+  const session = builtinProgram(lib, 'post-workout-stretch').sessions[0];
+  const rxs = sessionPrescriptions(st, lib, 'builtin', session);
+  const w = workoutFromPrescriptions(st, rxs, '2026-12-15', { sessionType: session.type, sessionName: session.name, programRef: { source: 'builtin', programId: 'post-workout-stretch', sessionId: session.id } }, 0);
+  const total = w.exercises.reduce((a, b) => a + b.sets.length, 0);
+  w.exercises.slice(0, 3).forEach((b) => toggleSet(st, w, b.key, b.sets[0].key));
+  const saved = finishWorkout(st, w).session;
+  assert.equal(saved.kind, 'mobility');
+  assert.equal(saved.setsPlanned, total);
+  st.sessions.push(saved);
+  startProgram(st, 'builtin', 'post-workout-stretch');
+  const rep = buildReport(st, saved);
+  assert.ok(rep.mobility);
+  assert.equal(rep.totalSets, 3);
+  assert.equal(rep.prCount, 0);
+  const text = reportText(rep, st);
+  assert.match(text, /^MOBILITY SESSION/);
+  assert.match(text, new RegExp(`holds and drills 3 of ${total} done`));
+  assert.doesNotMatch(text, /PR:|Next:|Volume/);
+  assert.match(text, /Program: Post-Workout Stretch · 1 session this week/);
+});
+
+test('gym report text has the weekly program line', () => {
+  const st = fresh();
+  startProgram(st, 'builtin', 'reddit-ppl');
+  const s = { id: 'g', date: '2026-12-15', kind: 'gym', programRef: { source: 'builtin', programId: 'reddit-ppl', sessionId: 'pull-a' }, entries: [{ exId: 'leg-extension', sets: [{ w: 40, r: 10 }] }] };
+  st.sessions.push(s);
+  assert.match(reportText(buildReport(st, s), st), /Program: Push Pull Legs \(Reddit PPL\), 1 of 6 sessions this week/);
+});
