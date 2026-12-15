@@ -18,6 +18,7 @@
  */
 
 import { uid, addDays, weekStart } from './util.js';
+import { isMobility } from './library.js';
 
 export const CARDIO_TYPES = { run: 'Run', swim: 'Swim', golf: 'Golf' };
 export const RUN_TYPES = { easy: 'Easy', tempo: 'Tempo', intervals: 'Intervals', long: 'Long' };
@@ -84,6 +85,12 @@ export function minutesOfDay(startLocal) {
  * Clean any input (form state, imported file) into a valid record: numbers as numbers,
  * empty -> null, derived values recomputed, only the sub-object of `type` kept.
  */
+/** { source, programId, sessionId } or null. */
+export function normalizeProgramRef(r) {
+  if (!r || typeof r !== 'object' || !r.programId) return null;
+  return { source: ['builtin', 'user', 'template'].includes(r.source) ? r.source : 'builtin', programId: String(r.programId), sessionId: r.sessionId == null ? null : String(r.sessionId) };
+}
+
 export function normalizeCardio(c) {
   if (!c || !CARDIO_TYPES[c.type]) throw new Error(`Unknown cardio type: ${c?.type}`);
   const m = START_RE.exec(c.startLocal || '');
@@ -101,6 +108,7 @@ export function normalizeCardio(c) {
     calories: positive(toInt(c.calories)),
     rpe: rpe != null && rpe >= 1 && rpe <= 10 ? rpe : null,
     notes,
+    programRef: normalizeProgramRef(c.programRef),
     run: null,
     swim: null,
     golf: null,
@@ -242,10 +250,12 @@ export function compareCardio(state, c) {
 
 /* ---------- weeks ---------- */
 
-/** Squat or hex bar day: any exercise whose name or id says squat / hex. */
+/** Squat or hex bar day: any exercise whose name or id says squat / hex (mobility drills such as
+ *  the Cossack squat don't count). */
 export function isLegHeavySession(state, session) {
   return session.entries.some((e) => {
     const ex = state.exercises.find((x) => x.id === e.exId);
+    if (isMobility(ex)) return false;
     return /squat|hex/i.test(`${e.exId} ${ex?.name || ''} ${ex?.equip || ''}`);
   });
 }

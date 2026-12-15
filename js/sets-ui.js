@@ -64,7 +64,7 @@ function blockHTML(doc, b, which) {
       exv.group || '',
       kind === 'timed' ? `Hold ${fmtHold(hMin)}–${fmtHold(hMax)}${exv.eachSide ? ' each side' : ''}`
         : `${exv.repMin}–${exv.repMax} reps${kind === 'bodyweight_reps' ? ' · bodyweight' : ''}`,
-      `Rest ${fmtRest(restFor(app.state, b.exId))}`,
+      `Rest ${fmtRest(restFor(app.state, b.exId, b))}`,
       b.collapsed ? `${done}/${b.sets.length} sets` : '',
     ].filter(Boolean).join(' · ')
     : '';
@@ -200,7 +200,7 @@ actions.tick = (el) => {
   save(which);
   if (res.done) {
     haptic(10);
-    startRest(restFor(app.state, b.exId), b.exId);
+    startRest(restFor(app.state, b.exId, b), b.exId);
   } else if (doc.rest?.exId === b.exId) stopRest();
   rerender();
   if (res.done && ex && b.sets.every((x) => x.done)) toast(`${ex.name} done`);
@@ -375,7 +375,7 @@ actions['ex-remove'] = (el) => { closeSheet(); deleteBlock(el); };
 actions['ex-menu'] = (el) => {
   const { b, ex, which, live, doc } = find(el);
   const real = exById(b.exId);
-  const rest = restFor(app.state, b.exId);
+  const rest = restFor(app.state, b.exId, b);
   const idx = doc.exercises.indexOf(b);
   const d = `data-doc="${which}" data-b="${b.key}"`;
   // The common rest lengths; an exercise's own other value (e.g. 0:45) is added so it stays visible.

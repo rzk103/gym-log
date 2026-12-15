@@ -19,9 +19,14 @@
  *   compound  true = heavy compound (longer default rest), false = isolation.
  *             Absent: decided by COMPOUND_IDS / the equipment (see restGroupOf)
  *   rest      seconds, overrides the default rest for this exercise (0 = no timer)
+ *   catalogId catalog key in data/programs.json when the exercise was created from a program, else null
  */
 
-export const GROUPS = ['Back', 'Biceps', 'Chest', 'Triceps', 'Delts', 'Legs', 'Abs/core'];
+export const GROUPS = ['Back', 'Biceps', 'Chest', 'Triceps', 'Delts', 'Legs', 'Abs/core', 'Mobility'];
+
+/** Stretches and mobility drills: the 'Mobility' group. Left out of volume, 1RM, PRs, strength
+ *  charts and hard sets, and never a "leg day" for the hard-run flag. */
+export const isMobility = (ex) => ex?.group === 'Mobility';
 
 /** Groups that get the weekly 8–12 hard-sets target. */
 export const MAJOR_GROUPS = ['Back', 'Chest', 'Delts', 'Legs', 'Biceps', 'Triceps'];

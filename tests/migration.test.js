@@ -10,6 +10,10 @@ import { finishWorkout } from '../js/workout.js';
 
 const FIXTURE = JSON.parse(readFileSync(new URL('./fixtures/v1-localStorage.json', import.meta.url), 'utf8'));
 
+/** The fields an older version had, read from the upgraded data (new fields may be added, none changed). */
+const keep = (actual, expected) => (Array.isArray(expected) ? expected.map((e, i) => keep(actual?.[i], e))
+  : expected && typeof expected === 'object' ? Object.fromEntries(Object.keys(expected).map((k) => [k, keep(actual?.[k], expected[k])])) : actual);
+
 /** Minimal in-memory localStorage. */
 function memoryStorage(initial = {}) {
   const m = new Map(Object.entries(initial));
@@ -33,8 +37,8 @@ test('v1 -> v2: same key, every session/exercise/weigh-in/profile/setting kept a
   const storage = memoryStorage(FIXTURE);
   const st = loadState(storage);
   assert.equal(st.version, SCHEMA_VERSION);
-  assert.deepEqual(st.sessions, V1.sessions);
-  assert.deepEqual(st.exercises.slice(0, V1.exercises.length), V1.exercises); // only added to (v4 defaults)
+  assert.deepEqual(keep(st.sessions, V1.sessions), V1.sessions);
+  assert.deepEqual(keep(st.exercises.slice(0, V1.exercises.length), V1.exercises), V1.exercises); // only added to (v4 defaults)
   assert.deepEqual(st.bodyweights, V1.bodyweights);
   assert.deepEqual(st.profile, V1.profile);
   for (const [k, v] of Object.entries(V1.settings)) assert.equal(st.settings[k], v);
@@ -52,7 +56,7 @@ test('the untouched v1 JSON is kept under a backup key (and never overwritten la
   assert.equal(storage.getItem(PRE_UPGRADE_KEY), FIXTURE[STORAGE_KEY]);
   // the backup is a valid importable file that restores the same data
   const restored = importJSON(storage.getItem(PRE_UPGRADE_KEY));
-  assert.deepEqual(restored.sessions, V1.sessions);
+  assert.deepEqual(keep(restored.sessions, V1.sessions), V1.sessions);
   // second launch: already v2, backup stays the original v1 copy
   const again = loadState(storage);
   saveState(again, storage);
@@ -84,7 +88,7 @@ test('v1 backup files still import', () => {
   const v1File = JSON.stringify({ app: 'gym-log', exportedAt: '2026-12-07T10:00:00.000Z', ...V1 }, null, 2);
   const fromV1File = importJSON(v1File);
   assert.equal(fromV1File.version, SCHEMA_VERSION);
-  assert.deepEqual(fromV1File.sessions, V1.sessions);
+  assert.deepEqual(keep(fromV1File.sessions, V1.sessions), V1.sessions);
   assert.deepEqual(fromV1File.bodyweights, V1.bodyweights);
   assert.deepEqual(fromV1File.cardio, []);
 });

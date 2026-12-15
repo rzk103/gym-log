@@ -4,15 +4,17 @@
  * The key is still 'gymlog.v1' on purpose: it is where existing data lives. The schema
  * version is stored inside the data (state.version) and upgraded by migrate().
  *
- * State shape (schema version 4):
+ * State shape (schema version 5):
  * {
- *   version: 4,
+ *   version: 5,
  *   profile:   { age, sex, weightKg, goal }            // printed at the top of the copied report
  *   settings:  { dumbbellStep, weightStep, sideStep, restDefault, poolLengthM,
  *                restByType: { compound, isolation, timed } (seconds),
  *                restSound: { sound, volume 0–1, vibrate, warn10, customName } }
  *   exercises: [Exercise]                              // see library.js (kind, rest, …)
- *   sessions:  [{ id, date:'YYYY-MM-DD', createdAt, startedAt?, finishedAt?, entries:[{ exId, sets:[Set] }] }]
+ *   sessions:  [{ id, date:'YYYY-MM-DD', createdAt, startedAt?, finishedAt?, kind: 'gym'|'mobility',
+ *                 programRef: null | { source, programId, sessionId }, programName?, sessionName?,
+ *                 entries:[{ exId, sets:[Set] }] }]
  *              Set (weight × reps)     = { w, r }    total kg (or per-dumbbell kg) × reps
  *                                      | { side, r } plates per side × reps (total = 2×side + bar)
  *              Set (bodyweight × reps) = { w, r }    w = added kg (0 none, negative = assisted)
@@ -20,6 +22,7 @@
  *   bodyweights: [{ date, kg }]                        // one per day
  *   cardio:    [CardioRecord]                          // see cardio.js
  *   draft:     null | Workout                          // workout in progress (see workout.js)
+ *   templates: [Template], programs: [Program], activeProgram: null | ActiveProgram   // see programs.js
  * }
  *
  * Upgrades (all additive: no field is ever removed or renamed):
@@ -28,9 +31,11 @@
  *   v2 -> v3  cardio: [] and settings.poolLengthM (last pool length used)
  *   v3 -> v4  exercise types: the bodyweight / timed defaults are added to the library (unless one
  *             with the same name exists), settings.restByType and settings.restSound
+ *   v4 -> v5  programs: exercises get catalogId (null), gym sessions kind ('gym') and programRef (null),
+ *             cardio programRef (null); new templates: [], programs: [], activeProgram: null
  *
  * Safety: before an upgrade, the raw JSON is copied untouched to 'gymlog.backup.preV<new>'
- * (v1 data -> gymlog.backup.preV2, v2 data -> gymlog.backup.preV3), never overwritten, and
+ * (v1 data -> gymlog.backup.preV2, …, v4 data -> gymlog.backup.preV5), never overwritten, and
  * unreadable data is copied aside instead of being overwritten.
  */
 
@@ -39,7 +44,7 @@ import { normalizeCardio } from './cardio.js';
 import { uid, localDateTime, parseLocalDateTime, normalizeText } from './util.js';
 
 export const STORAGE_KEY = 'gymlog.v1';
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 /** Untouched copy of the data as it was before an upgrade to version n. */
 export const backupKey = (n) => `gymlog.backup.preV${n}`;
 export const PRE_UPGRADE_KEY = backupKey(2); // kept for the v1 -> v2 upgrade tests
@@ -66,11 +71,14 @@ export function defaultState() {
       restByType: { ...DEFAULT_REST_BY_TYPE },
       restSound: { ...DEFAULT_REST_SOUND },
     },
-    exercises: defaultExercises(),
+    exercises: defaultExercises().map((e) => ({ ...e, catalogId: null })),
     sessions: [],
     bodyweights: [],
     cardio: [],
     draft: null,
+    templates: [],
+    programs: [],
+    activeProgram: null,
   };
 }
 
@@ -148,9 +156,9 @@ export function addBodyweightDefaults(exercises, sessions = []) {
 }
 
 /**
- * Bring any saved state (v1 to v4, possibly partial) up to the current schema.
- * Unknown fields are kept; sessions and body weights are never altered. Exercises are only
- * added to (v4 upgrade, see addBodyweightDefaults).
+ * Bring any saved state (v1 to v5, possibly partial) up to the current schema.
+ * Unknown fields are kept; body weights are never altered, sessions and cardio only gain fields.
+ * Exercises are only added to (v4 upgrade, see addBodyweightDefaults) and gain catalogId (v5).
  */
 export function migrate(s) {
   const d = defaultState();
@@ -171,11 +179,14 @@ export function migrate(s) {
       restByType: { ...d.settings.restByType, ...keptRest, ...(set.restByType || {}) },
       restSound: { ...d.settings.restSound, ...(set.restSound || {}) },
     },
-    exercises,
-    sessions,
+    exercises: exercises.map((e) => ('catalogId' in e ? e : { ...e, catalogId: null })),
+    sessions: sessions.map((x) => ({ ...x, kind: x.kind === 'mobility' ? 'mobility' : 'gym', programRef: x.programRef ?? null })),
     bodyweights: Array.isArray(s.bodyweights) ? s.bodyweights : [],
-    cardio: Array.isArray(s.cardio) ? s.cardio : [],
+    cardio: (Array.isArray(s.cardio) ? s.cardio : []).map((c) => ('programRef' in c ? c : { ...c, programRef: null })),
     draft: migrateDraft(s.draft),
+    templates: Array.isArray(s.templates) ? s.templates : [],
+    programs: Array.isArray(s.programs) ? s.programs : [],
+    activeProgram: s.activeProgram && s.activeProgram.programId ? s.activeProgram : null,
     version: SCHEMA_VERSION,
   };
 }

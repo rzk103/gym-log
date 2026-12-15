@@ -1,0 +1,268 @@
+// Programs: the built-in library, the v4 -> v5 upgrade, catalog -> library, rotation, the
+// "You changed this session" check, Customize, and workouts started from a prescription.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { validatePrograms } from '../tools/validate-programs.mjs';
+import { loadState, defaultState, STORAGE_KEY, SCHEMA_VERSION, backupKey, latestBackupKey } from '../js/store.js';
+import {
+  setLibrary, builtinProgram, findCatalogMatch, resolveCatalog, startProgram, nextSession, advanceAfter, skipNext,
+  chooseNext, stopProgram, structureDiff, changeLines, forkProgram, sessionPrescriptions, planOf, programWeek,
+  programWeekText, prescriptionsFromWorkout, deleteProgram, rxLine, HIDDEN_PROGRAMS, weeklyTarget,
+} from '../js/programs.js';
+import { workoutFromPrescriptions, suggestion, toggleSet, finishWorkout, restFor, elapsedSec } from '../js/workout.js';
+import { isLegHeavySession, weeklyLoad, normalizeCardio } from '../js/cardio.js';
+
+const DOC = JSON.parse(readFileSync(new URL('../data/programs.json', import.meta.url), 'utf8'));
+const V4FIX = JSON.parse(readFileSync(new URL('./fixtures/v4-localStorage.json', import.meta.url), 'utf8'));
+const lib = setLibrary(JSON.parse(JSON.stringify(DOC)));
+
+function memoryStorage(initial = {}) {
+  const m = new Map(Object.entries(initial));
+  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
+}
+const keep = (actual, expected) => (Array.isArray(expected) ? expected.map((e, i) => keep(actual?.[i], e))
+  : expected && typeof expected === 'object' ? Object.fromEntries(Object.keys(expected).map((k) => [k, keep(actual?.[k], expected[k])])) : actual);
+const fresh = () => { const st = defaultState(); return st; };
+
+/* ---------- library ---------- */
+
+test('data/programs.json passes validatePrograms()', () => {
+  const { errors, warnings } = validatePrograms(DOC);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(warnings, []);
+});
+
+test('Golf mobility is kept out of the app for now; the file itself is unchanged', () => {
+  assert.ok(DOC.programs.some((p) => p.id === 'golf-mobility'));
+  assert.ok(HIDDEN_PROGRAMS.has('golf-mobility'));
+  assert.equal(builtinProgram(lib, 'golf-mobility'), null);
+  assert.equal(lib.programs.length, DOC.programs.length - 1);
+});
+
+/* ---------- storage v4 -> v5 ---------- */
+
+test('v4 -> v5: real data upgrades with nothing lost, preV5 written, workout in progress kept', () => {
+  const storage = memoryStorage(V4FIX);
+  const before = JSON.parse(V4FIX[STORAGE_KEY]);
+  assert.equal(before.version, 4);
+  assert.ok(before.draft?.startedAt, 'fixture has a live workout');
+  const st = loadState(storage);
+  assert.equal(st.version, SCHEMA_VERSION);
+  assert.equal(SCHEMA_VERSION, 5);
+  assert.equal(storage.getItem(backupKey(5)), V4FIX[STORAGE_KEY], 'untouched copy');
+  assert.equal(storage.getItem(backupKey(4)), V4FIX[backupKey(4)], 'older backups left alone');
+  assert.equal(latestBackupKey(storage), backupKey(5));
+  for (const k of ['sessions', 'cardio', 'exercises', 'bodyweights', 'profile', 'settings']) assert.deepEqual(keep(st[k], before[k]), before[k], k);
+  assert.deepEqual(st.draft, before.draft, 'the unfinished workout is exactly as it was');
+  assert.equal(elapsedSec(st.draft, before.draft.startedAt + 42 * 60000), 42 * 60, 'and keeps its timer');
+  // new fields
+  assert.ok(st.sessions.every((s) => s.kind === 'gym' && s.programRef === null));
+  assert.ok(st.cardio.every((c) => c.programRef === null));
+  assert.ok(st.exercises.every((e) => e.catalogId === null));
+  assert.deepEqual([st.templates, st.programs, st.activeProgram], [[], [], null]);
+  // saved under the same key; loading again changes nothing and the backup is never overwritten
+  assert.deepEqual(JSON.parse(storage.getItem(STORAGE_KEY)), st);
+  assert.deepEqual(loadState(storage), st);
+  assert.equal(storage.getItem(backupKey(5)), V4FIX[STORAGE_KEY]);
+});
+
+/* ---------- catalog -> library ---------- */
+
+test('catalog -> library: by name, by other names, case-insensitive; a missing one is created once', () => {
+  const st = fresh();
+  const n = st.exercises.length;
+  assert.equal(findCatalogMatch(st.exercises, lib, 'hex-bar-deadlift').id, 'hex-bar-deadlift');    // name, "(per side)" ignored
+  assert.equal(findCatalogMatch(st.exercises, lib, 'lat-pulldown').id, 'lat-pulldown-cable');      // your other name "lat pulldown"
+  assert.equal(findCatalogMatch(st.exercises, lib, 'hammer-curl').id, 'brachi-hammer');
+  st.exercises.push({ id: 'mine', name: '  FACE pull ', group: 'Delts', equip: 'cable', repMin: 12, repMax: 20, aliases: [] });
+  assert.equal(findCatalogMatch(st.exercises, lib, 'face-pull').id, 'mine');                       // trimmed, case-insensitive
+  const a = resolveCatalog(st, lib, 'bench-press', { reps: 5, sets: 5 });
+  assert.equal(a.created, true);
+  const ex = st.exercises.find((e) => e.id === a.exId);
+  assert.deepEqual([ex.name, ex.group, ex.equip, ex.catalogId, ex.repMin, ex.repMax], ['Bench Press', 'Chest', 'barbell', 'bench-press', 5, 5]);
+  const b = resolveCatalog(st, lib, 'bench-press');
+  assert.deepEqual(b, { exId: a.exId, created: false }, 'not created twice');
+  const cossackId = resolveCatalog(st, lib, 'cossack-squat').exId;
+  const stretch = st.exercises.find((e) => e.id === cossackId);
+  assert.equal(stretch.group, 'Mobility');
+  assert.equal(stretch.kind, 'bodyweight_reps');
+  const holdId = resolveCatalog(st, lib, 'hamstring-stretch', { seconds: 30, perSide: true }).exId;
+  const hold = st.exercises.find((e) => e.id === holdId);
+  assert.deepEqual([hold.kind, hold.holdMin, hold.eachSide, hold.group], ['timed', 30, true, 'Mobility']);
+  assert.equal(st.exercises.length, n + 1 + 3); // 'mine' + bench, cossack, hamstring stretch
+});
+
+test('nothing is added to the library until a session is started or copied', () => {
+  const st = fresh();
+  const n = st.exercises.length;
+  startProgram(st, 'builtin', 'reddit-ppl');
+  nextSession(st, lib);
+  assert.equal(st.exercises.length, n);
+  const ns = nextSession(st, lib);
+  const rxs = sessionPrescriptions(st, lib, 'builtin', ns.session);
+  assert.equal(rxs.length, 6);
+  assert.ok(st.exercises.length > n);
+});
+
+/* ---------- rotation ---------- */
+
+test('rotation: finishing X moves to X+1 and wraps; a repeated session (PPL legs) keeps its place', () => {
+  const st = fresh();
+  startProgram(st, 'builtin', 'reddit-ppl');
+  const rot = builtinProgram(lib, 'reddit-ppl').rotation; // pull-a push-a legs pull-b push-b legs
+  assert.equal(nextSession(st, lib).session.id, 'pull-a');
+  const ref = (sessionId) => ({ source: 'builtin', programId: 'reddit-ppl', sessionId });
+  advanceAfter(st, lib, ref('pull-a'));
+  advanceAfter(st, lib, ref('push-a'));
+  advanceAfter(st, lib, ref('legs'));
+  assert.equal(nextSession(st, lib).session.id, 'pull-b');
+  advanceAfter(st, lib, ref('pull-b'));
+  advanceAfter(st, lib, ref('push-b'));
+  assert.equal(st.activeProgram.rotationIndex, 5);
+  advanceAfter(st, lib, ref('legs')); // the second "legs": wraps to the start, not back to pull-b
+  assert.equal(st.activeProgram.rotationIndex, 0);
+  assert.equal(rot.length, 6);
+  // another program's session doesn't move this one
+  assert.equal(advanceAfter(st, lib, { source: 'builtin', programId: 'phul', sessionId: 'upper-power' }), false);
+});
+
+test('Skip, Choose another day, Stop and Undo', () => {
+  const st = fresh();
+  startProgram(st, 'builtin', 'reddit-ppl');
+  const snap = JSON.stringify(st.activeProgram);
+  skipNext(st, lib);
+  assert.equal(nextSession(st, lib).session.id, 'push-a');
+  st.activeProgram = JSON.parse(snap); // Undo restores the snapshot
+  assert.equal(nextSession(st, lib).session.id, 'pull-a');
+  chooseNext(st, 3);
+  assert.equal(nextSession(st, lib).session.id, 'pull-b');
+  // finishing a session chosen out of order: next is the one after it
+  advanceAfter(st, lib, { source: 'builtin', programId: 'reddit-ppl', sessionId: 'pull-b' });
+  assert.equal(nextSession(st, lib).session.id, 'push-b');
+  stopProgram(st);
+  assert.equal(st.activeProgram, null);
+});
+
+test('weekly program count: week days, else daysPerWeek, else no target', () => {
+  assert.equal(weeklyTarget(builtinProgram(lib, 'reddit-ppl')), 6);
+  assert.equal(weeklyTarget(builtinProgram(lib, 'runner-strength')), 2);
+  assert.equal(weeklyTarget(builtinProgram(lib, 'post-workout-stretch')), null);
+  const st = fresh();
+  startProgram(st, 'builtin', 'reddit-ppl');
+  const ref = { source: 'builtin', programId: 'reddit-ppl', sessionId: 'pull-a' };
+  st.sessions.push({ id: 'a', date: '2026-12-14', createdAt: 1, kind: 'gym', programRef: ref, entries: [] });
+  st.sessions.push({ id: 'b', date: '2026-12-15', createdAt: 1, kind: 'gym', programRef: { ...ref, sessionId: 'push-a' }, entries: [] });
+  st.sessions.push({ id: 'c', date: '2026-12-07', createdAt: 1, kind: 'gym', programRef: ref, entries: [] }); // last week
+  st.cardio.push(normalizeCardio({ type: 'run', startLocal: '2026-12-15T07:00', durationSec: 1800, run: { sessionType: 'easy' } }));
+  assert.equal(programWeekText(programWeek(st, lib, '2026-12-16')), 'Program: Push Pull Legs (Reddit PPL), 2 of 6 sessions this week');
+  startProgram(st, 'builtin', 'post-workout-stretch');
+  assert.match(programWeekText(programWeek(st, lib, '2026-12-16')), /^Program: Post-workout stretch · 0 sessions this week$/i);
+});
+
+/* ---------- "You changed this session" ---------- */
+
+test('structure diff: weights and reps are not a change; add, remove, replace, reorder and set count are', () => {
+  const plan = [{ exId: 'a', sets: 3 }, { exId: 'b', sets: 3 }, { exId: 'c', sets: 4 }];
+  const sets = (n, kg = 50) => Array.from({ length: n }, (_, i) => ({ kg: kg + i, reps: 8, done: true }));
+  const same = [{ exId: 'a', sets: sets(3, 90) }, { exId: 'b', sets: sets(3, 10) }, { exId: 'c', sets: sets(4) }];
+  assert.equal(structureDiff(plan, same).changed, false);
+  const types = (blocks) => structureDiff(plan, blocks).changes.map((c) => c.type);
+  assert.deepEqual(types([same[0], same[1], same[2], { exId: 'd', sets: sets(3) }]), ['added']);
+  assert.deepEqual(types([same[0], same[2]]), ['removed']);
+  assert.deepEqual(types([same[0], { exId: 'x', replacedFrom: 'b', sets: sets(3) }, same[2]]), ['replaced']);
+  assert.deepEqual(types([same[1], same[0], same[2]]), ['reordered']);
+  assert.deepEqual(types([same[0], same[1], { exId: 'c', sets: sets(5) }]), ['sets']);
+  const names = { a: 'Lat Pulldown', x: 'Pull-Up', d: 'Face Pull', b: 'Row' };
+  const d = structureDiff(plan, [same[0], { exId: 'x', replacedFrom: 'b', sets: sets(3) }, same[2], { exId: 'd', sets: sets(2) }]);
+  assert.deepEqual(changeLines(d, (id) => names[id]), ['Replaced Row → Pull-Up', 'Added Face Pull']);
+});
+
+test('applying the changes keeps each kept exercise\'s prescription', () => {
+  const st = fresh();
+  const rxs = [{ exId: 'lat-machine', sets: 3, reps: [8, 12], rest: 90, note: 'slow' }, { exId: 'leg-extension', sets: 3, reps: [10, 15], rest: 60 }];
+  const blocks = [{ exId: 'pull-up', replacedFrom: 'lat-machine', sets: [{}, {}, {}, {}] }, { exId: 'plank', sets: [{}, {}] }];
+  const out = prescriptionsFromWorkout(st, rxs, blocks, () => 75);
+  assert.deepEqual(out[0], { exId: 'pull-up', sets: 4, reps: [8, 12], rest: 90, note: 'slow' });
+  assert.deepEqual(out[1], { exId: 'plank', sets: 2, rest: 75, seconds: 30 });
+});
+
+/* ---------- Customize ---------- */
+
+test('Customize: a copy in My programs with basedOn and library ids; the built-in is unchanged', () => {
+  const st = fresh();
+  const before = JSON.stringify(builtinProgram(lib, 'reddit-ppl'));
+  const copy = forkProgram(st, lib, 'reddit-ppl');
+  assert.equal(st.programs.length, 1);
+  assert.equal(copy.basedOn, 'reddit-ppl');
+  assert.equal(copy.name, 'My Push Pull Legs (Reddit PPL)');
+  assert.deepEqual(copy.rotation, builtinProgram(lib, 'reddit-ppl').rotation);
+  const ids = new Set(st.exercises.map((e) => e.id));
+  for (const s of copy.sessions) for (const p of s.exercises) { assert.ok(ids.has(p.exId), p.exId); assert.equal(p.ex, undefined); }
+  assert.equal(copy.sessions[0].exercises[1].exId, 'lat-pulldown-cable');
+  copy.sessions[0].exercises.pop();
+  assert.equal(JSON.stringify(builtinProgram(lib, 'reddit-ppl')), before);
+  // Hybrid keeps its cardio sessions
+  const hy = forkProgram(st, lib, 'hybrid-week');
+  assert.equal(hy.sessions.find((s) => s.id === 'hy-easy').cardio.sessionType, 'Easy');
+  // deleting the active program stops it first
+  startProgram(st, 'user', hy.id);
+  deleteProgram(st, hy.id);
+  assert.equal(st.activeProgram, null);
+});
+
+/* ---------- live workout from a prescription ---------- */
+
+test('workout from a program session: sets, rest, targets, reps from last time only inside the range', () => {
+  const st = fresh();
+  st.sessions.push({ id: 'h', date: '2026-12-01', createdAt: 1, kind: 'gym', programRef: null, entries: [
+    { exId: 'lat-pulldown-cable', sets: [{ w: 60, r: 10 }, { w: 60, r: 14 }, { w: 60, r: 9 }] },
+  ] });
+  const session = builtinProgram(lib, 'reddit-ppl').sessions.find((s) => s.id === 'pull-a');
+  const rxs = sessionPrescriptions(st, lib, 'builtin', session);
+  const w = workoutFromPrescriptions(st, rxs, '2026-12-15', { programRef: { source: 'builtin', programId: 'reddit-ppl', sessionId: 'pull-a' }, sessionName: session.name, sessionType: 'strength' }, 0);
+  assert.equal(w.exercises.length, 6);
+  assert.deepEqual(w.plan.map((p) => p.sets), [1, 3, 3, 5, 4, 4]);
+  const dl = w.exercises[0];
+  assert.equal(restFor(st, dl.exId, dl), 180);
+  assert.equal(rxLine(dl.rx), '1 × 5 (last set 5+) · rest 3:00');
+  const lat = w.exercises[1];
+  assert.equal(lat.exId, 'lat-pulldown-cable');
+  assert.deepEqual([0, 1, 2].map((i) => suggestion(st, lat, i)), [
+    { kg: 60, reps: 10, sec: null }, // last time, inside 8–12
+    { kg: 60, reps: 8, sec: null },  // 14 is outside the range -> bottom
+    { kg: 60, reps: 9, sec: null },
+  ]);
+  assert.equal(suggestion(st, dl, 0).reps, 5, 'AMRAP set: the target');
+  toggleSet(st, w, lat.key, lat.sets[0].key);
+  const { session: saved } = finishWorkout(st, w, 1000);
+  assert.deepEqual(saved.programRef, { source: 'builtin', programId: 'reddit-ppl', sessionId: 'pull-a' });
+  assert.equal(saved.kind, 'gym');
+  assert.equal(saved.sessionName, 'Pull A · Deadlift');
+});
+
+test('mobility: a stretch session is saved as mobility; timed holds default to the target', () => {
+  const st = fresh();
+  const session = builtinProgram(lib, 'post-workout-stretch').sessions[0];
+  const rxs = sessionPrescriptions(st, lib, 'builtin', session);
+  const w = workoutFromPrescriptions(st, rxs, '2026-12-15', { sessionType: session.type }, 0);
+  const timed = w.exercises.find((b) => b.rx.seconds);
+  assert.equal(suggestion(st, timed, 0).sec, timed.rx.seconds);
+  for (const b of w.exercises) { const r = toggleSet(st, w, b.key, b.sets[0].key); assert.ok(!r.error, r.error); }
+  assert.equal(finishWorkout(st, w).session.kind, 'mobility');
+});
+
+test('the hard-run flag ignores mobility drills: a Cossack squat is not a leg day', () => {
+  const st = fresh();
+  const cossack = resolveCatalog(st, lib, 'cossack-squat').exId;
+  st.sessions.push({ id: 'm', date: '2026-12-16', createdAt: 1, kind: 'mobility', programRef: null, entries: [{ exId: cossack, sets: [{ w: 0, r: 8 }] }] });
+  st.cardio.push(normalizeCardio({ type: 'run', startLocal: '2026-12-15T07:00', durationSec: 1800, run: { sessionType: 'tempo' } }));
+  assert.equal(isLegHeavySession(st, st.sessions[0]), false);
+  assert.deepEqual(weeklyLoad(st, '2026-12-16').hardRunFlags, []);
+  st.sessions.push({ id: 'g', date: '2026-12-16', createdAt: 2, kind: 'gym', programRef: null, entries: [{ exId: 'smith-squat', sets: [{ side: 30, r: 8 }] }] });
+  assert.equal(weeklyLoad(st, '2026-12-16').hardRunFlags.length, 1);
+});
+
+test('the plan of a workout is its starting structure', () => {
+  assert.deepEqual(planOf([{ exId: 'a', sets: 3, reps: 5 }]), [{ exId: 'a', sets: 3 }]);
+});

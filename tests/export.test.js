@@ -11,6 +11,10 @@ import { normalizeCardio } from '../js/cardio.js';
 const V2_FIXTURE = JSON.parse(readFileSync(new URL('./fixtures/v2-localStorage.json', import.meta.url), 'utf8'));
 const V1_FIXTURE = JSON.parse(readFileSync(new URL('./fixtures/v1-localStorage.json', import.meta.url), 'utf8'));
 
+/** The fields an older version had, read from the upgraded data (new fields may be added, none changed). */
+const keep = (actual, expected) => (Array.isArray(expected) ? expected.map((e, i) => keep(actual?.[i], e))
+  : expected && typeof expected === 'object' ? Object.fromEntries(Object.keys(expected).map((k) => [k, keep(actual?.[k], expected[k])])) : actual);
+
 function memoryStorage(initial = {}) {
   const m = new Map(Object.entries(initial));
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), keys: () => [...m.keys()] };
@@ -36,9 +40,9 @@ test('v2 data (as stored by an older app) upgrades with nothing lost', () => {
   assert.equal(before.version, 2);
   const st = loadState(storage);
   assert.equal(st.version, SCHEMA_VERSION);
-  for (const k of ['sessions', 'bodyweights', 'profile', 'draft']) assert.deepEqual(st[k], before[k], k);
+  for (const k of ['sessions', 'bodyweights', 'profile', 'draft']) assert.deepEqual(keep(st[k], before[k]), before[k], k);
   // Existing exercises untouched; the bodyweight / timed defaults added after them.
-  assert.deepEqual(st.exercises.slice(0, before.exercises.length), before.exercises);
+  assert.deepEqual(keep(st.exercises.slice(0, before.exercises.length), before.exercises), before.exercises);
   assert.deepEqual(st.exercises.slice(before.exercises.length).map((e) => e.id),
     ['pull-up', 'chin-up', 'dips', 'push-up', 'hanging-knee-raise', 'plank', 'side-plank', 'dead-hang', 'hollow-hold']);
   assert.deepEqual(st.cardio, []);
@@ -64,6 +68,7 @@ test('v1 data still upgrades straight to the current version', () => {
   assert.equal(storage.getItem(backupKey(3)), null);
 });
 
+
 test('export has the documented shape: one file, schema version, units in names', () => {
   const st = v3State();
   const d = exportData(st, new Date(2026, 11, 10, 9, 15).getTime());
@@ -75,7 +80,7 @@ test('export has the documented shape: one file, schema version, units in names'
   assert.equal(d.bodyWeight.length, st.bodyweights.length);
   // Cardio: only the matching sub-object, others null; numbers are numbers
   const [r, s, g] = d.cardio;
-  assert.deepEqual(Object.keys(r), ['id', 'type', 'startLocal', 'durationSec', 'avgHr', 'maxHr', 'calories', 'rpe', 'notes', 'run', 'swim', 'golf']);
+  assert.deepEqual(Object.keys(r), ['id', 'type', 'startLocal', 'durationSec', 'avgHr', 'maxHr', 'calories', 'rpe', 'notes', 'programRef', 'run', 'swim', 'golf']);
   assert.equal(r.type, 'run');
   assert.equal(r.swim, null); assert.equal(r.golf, null);
   assert.deepEqual(r.run, { distanceKm: 3.03, sessionType: 'intervals', intervals: { reps: 4, repDistanceM: 500, repTimeSec: null, restSec: 90 },

@@ -6,7 +6,13 @@
  *   date: 'YYYY-MM-DD', startedAt: ms | null,
  *   rest: null | { endAt: ms, total: seconds, exId },
  *   stopwatch: null | { blockKey, setKey, startAt: ms }   // a timed set being held right now
- *   exercises: [{ key, exId, sets: [{ key, kg: number|null, reps: number|null, sec: number|null, done: boolean }] }]
+ *   exercises: [{ key, exId, sets: [{ key, kg: number|null, reps: number|null, sec: number|null, done: boolean }],
+ *                 rx?: Prescription (started from a program or template: the target, see programs.js),
+ *                 rest?: seconds for this workout only (the prescription's rest, or changed in the ⋯ menu),
+ *                 replacedFrom?: exId the block had in the plan before "Replace exercise" }]
+ *   // Started from a program session or template (all absent otherwise):
+ *   programRef?: { source, programId, sessionId }, programName?, sessionName?, sessionType?,
+ *   plan?: [{ exId, sets }]   // the structure it started with, for "You changed this session"
  * }
  * kg is plates per side for per-side exercises, otherwise total (or per-dumbbell) kg.
  * Bodyweight and timed exercises: kg = ADDED kg (0 = bodyweight only, negative = assisted).
@@ -15,7 +21,7 @@
  */
 
 import { exerciseHistory, setLoad } from './stats.js';
-import { kindOf, holdRange, restGroupOf } from './library.js';
+import { kindOf, holdRange, restGroupOf, isMobility } from './library.js';
 import { uid } from './util.js';
 
 export const DEFAULT_SETS = 3;
@@ -29,6 +35,27 @@ const exOf = (state, exId) => state.exercises.find((e) => e.id === exId);
 
 export function newWorkout(date, now = Date.now()) {
   return { date, startedAt: now, rest: null, exercises: [] };
+}
+
+/** Rep range of a prescription: [min, max] (a single number n -> [n, n]), or null. */
+export const rxRange = (rx) => (!rx || rx.reps == null ? null : Array.isArray(rx.reps) ? rx.reps : [rx.reps, rx.reps]);
+
+/**
+ * New workout from prescriptions (a program session or a template). Each exercise gets the
+ * prescribed number of empty sets, its target (rx) and its rest for this workout.
+ * meta: { programRef, programName, sessionName, sessionType }
+ */
+export function workoutFromPrescriptions(state, rxs, date, meta = {}, now = Date.now()) {
+  const w = newWorkout(date, now);
+  for (const rx of rxs) {
+    if (!state.exercises.some((x) => x.id === rx.exId)) continue;
+    w.exercises.push({ key: uid(), exId: rx.exId, sets: Array.from({ length: rx.sets || DEFAULT_SETS }, emptySet), rx: { ...rx }, rest: rx.rest ?? null });
+  }
+  Object.assign(w, {
+    programRef: meta.programRef || null, programName: meta.programName || null, sessionName: meta.sessionName || null,
+    sessionType: meta.sessionType || null, plan: w.exercises.map((b) => ({ exId: b.exId, sets: b.sets.length })),
+  });
+  return w;
 }
 
 /** Sets from the most recent saved session containing the exercise ([] if never done). */
@@ -57,6 +84,21 @@ export function addSet(w, blockKey) {
  * previous set in this workout, else last session's last set, else (no kg, bottom of rep range).
  */
 export function suggestion(state, block, index) {
+  const base = baseSuggestion(state, block, index);
+  const rx = block.rx;
+  if (!rx) return base;
+  // From a program or template: reps from last time when inside the range, else the bottom of it;
+  // timed sets default to the target time.
+  const range = rxRange(rx);
+  if (range && kindOf(exOf(state, block.exId)) !== 'timed') {
+    const inRange = base.reps != null && base.reps >= range[0] && base.reps <= range[1];
+    return { ...base, reps: inRange && !(rx.amrapLast && index === block.sets.length - 1) ? base.reps : range[0] };
+  }
+  if (rx.seconds) return { ...base, sec: rx.seconds };
+  return base;
+}
+
+function baseSuggestion(state, block, index) {
   const ex = exOf(state, block.exId);
   const kind = kindOf(ex);
   const fromSaved = (p) => ({ kg: loadOf(p), reps: p.r ?? null, sec: p.t ?? null });
@@ -65,7 +107,7 @@ export function suggestion(state, block, index) {
   for (let i = index - 1; i >= 0; i--) {
     const s = block.sets[i];
     if (s.kg != null || s.reps != null || s.sec != null) {
-      const sug = suggestion(state, block, i);
+      const sug = baseSuggestion(state, block, i);
       return { kg: s.kg ?? sug.kg, reps: s.reps ?? sug.reps, sec: s.sec ?? sug.sec };
     }
   }
@@ -108,10 +150,11 @@ export function toggleSet(state, w, blockKey, setKey) {
 }
 
 /**
- * Rest time (s) for an exercise: its own setting, else the default for its group
+ * Rest time (s) for an exercise: this workout's (block.rest: a program's prescription), else its own setting, else the default for its group
  * (heavy compound / isolation / timed hold, Settings → Rest timer). 0 = no timer.
  */
-export function restFor(state, exId) {
+export function restFor(state, exId, block = null) {
+  if (block?.rest != null) return block.rest;
   const ex = exOf(state, exId);
   if (ex?.rest != null) return ex.rest;
   const byType = state.settings.restByType;
@@ -200,10 +243,15 @@ export function finishWorkout(state, w, now = Date.now()) {
     else if (sets.length) entries.push({ exId: b.exId, sets });
   }
   if (!entries.length) return { session: null, unticked };
+  const mobility = w.sessionType === 'mobility'
+    || entries.every((e) => isMobility(state.exercises.find((x) => x.id === e.exId)));
   return {
     session: {
       id: uid(), date: w.date, createdAt: now,
       ...(w.startedAt ? { startedAt: w.startedAt, finishedAt: now } : {}),
+      kind: mobility ? 'mobility' : 'gym',
+      programRef: w.programRef || null,
+      ...(w.programRef ? { programName: w.programName || null, sessionName: w.sessionName || null } : {}),
       entries,
     },
     unticked,
