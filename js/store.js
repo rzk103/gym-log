@@ -40,7 +40,7 @@
  */
 
 import { defaultExercises, bodyweightDefaults, kindOf } from './library.js';
-import { normalizeCardio } from './cardio.js';
+import { normalizeCardio, normalizeProgramRef } from './cardio.js';
 import { uid, localDateTime, parseLocalDateTime, normalizeText } from './util.js';
 
 export const STORAGE_KEY = 'gymlog.v1';
@@ -55,7 +55,7 @@ export function latestBackupKey(storage = globalThis.localStorage) {
 }
 
 /** Version of the export file format (independent of the storage schema above). */
-export const EXPORT_SCHEMA_VERSION = 2;
+export const EXPORT_SCHEMA_VERSION = 3;
 
 /** Default rest per exercise group, seconds (Settings → Rest timer). */
 export const DEFAULT_REST_BY_TYPE = { compound: 120, isolation: 60, timed: 60 };
@@ -202,7 +202,13 @@ export const FIELD_GUIDE = {
   gymSessions: 'One per workout. date = YYYY-MM-DD; startLocal/endLocal = when the live workout was started/finished (null if typed in later). Each entry has "kind" (weight_reps | bodyweight_reps | timed) and sets[] shaped by kind. weight_reps: {"w": kg, "r": reps} (kg = total, or per dumbbell for dumbbell lifts), or {"side": kg per side, "r": reps} for plate-loaded lifts, total = 2 × side + the exercise\'s bar (exercises[].bar, kg). bodyweight_reps: {"reps": n, "addedKg": kg added with a belt / vest, negative = assisted (machine or band), null = bodyweight only}. timed: {"durationSec": seconds held, "addedKg": kg or null}; when "eachSide" is true the time is per side.',
   bodyWeight: 'Morning weigh-ins: {"date": YYYY-MM-DD, "kg": number}.',
   cardio: 'One per activity. type = run | swim | golf; only the matching sub-object (run / swim / golf) is filled, the others are null. startLocal = start time as on the watch (match it to the Huawei Health screenshot). durationSec = moving time in seconds. avgHr/maxHr in bpm, calories in kcal, rpe = effort 1–10. run.paceSecPerKm, run.speedKmh, swim.laps and swim.paceSecPer100m are calculated from distance and duration.',
-  exercises: 'Exercise library: id (used in gymSessions), name, kind, muscle group, rep range (repMin–repMax), target hold in seconds for timed exercises (holdMin–holdMax), bar weight in kg for per-side lifts.',
+  exercises: 'Exercise library: id (used in gymSessions), name, kind, muscle group (group "Mobility" = stretches and drills), rep range (repMin–repMax), target hold in seconds for timed exercises (holdMin–holdMax), bar weight in kg for per-side lifts. catalogId = the built-in program exercise it was created from or linked to (null if none).',
+  sessionKind: 'gymSessions[].kind: "gym", or "mobility" for a stretch / mobility session (left out of volume, PRs and hard sets). setsPlanned (mobility only) = holds and drills in the plan, so done / planned can be shown.',
+  programRef: 'gymSessions[].programRef and cardio[].programRef: what the session was started from, or null. {"source": "builtin" | "user" | "template", "programId": id, "sessionId": id or null for a template}. Built-in programs are not in this file (they ship with the app); user programs and templates are below. programName and sessionName are copied into gym sessions so the file reads on its own.',
+  templates: 'My workouts: {"id", "name", "createdLocal", "updatedLocal", "exercises": [Prescription]}.',
+  prescription: 'Prescription: {"exId", "sets", "reps": n or [min, max] (rep exercises), "seconds": n (timed holds), "perSide": true if reps/seconds are per side, "amrapLast": true if the last set is as many reps as possible, "rir": reps to leave in reserve, "rest": seconds, "note"}.',
+  programs: 'My programs (made or customized): {"id", "name", "basedOn": built-in program id or null, "daysPerWeek", "rotation": [sessionId] (the order Next up follows), "week": [sessionId or null × 7, Monday first] or null, "sessions": [{"id", "name", "type": "strength" | "mobility" | "cardio", "minutes", "exercises": [Prescription]} or for cardio {"cardio": {"type": "run", "sessionType", "durationMin": [min, max], "note"}}]}.',
+  activeProgram: 'The program being followed, or null: {"source": "builtin" | "user", "programId", "rotationIndex": position of the next session in its rotation, "startedLocal"}.',
 };
 
 /** One saved set -> export shape for its exercise kind. */
@@ -227,6 +233,11 @@ function exportSession(state, s) {
     startLocal: s.startedAt ? localDateTime(s.startedAt) : null,
     endLocal: s.finishedAt ? localDateTime(s.finishedAt) : null,
     createdLocal: s.createdAt ? localDateTime(s.createdAt) : null,
+    kind: s.kind === 'mobility' ? 'mobility' : 'gym',
+    programRef: s.programRef || null,
+    programName: s.programName || null,
+    sessionName: s.sessionName || null,
+    ...(s.setsPlanned != null ? { setsPlanned: s.setsPlanned } : {}),
     entries: s.entries.map((e) => {
       const ex = state.exercises.find((x) => x.id === e.exId);
       const kind = ex ? kindOf(ex) : e.sets.some((x) => x.t != null) ? 'timed' : 'weight_reps';
@@ -255,12 +266,17 @@ function importSession(s) {
   const st = parseLocalDateTime(s.startLocal), en = parseLocalDateTime(s.endLocal);
   if (st) out.startedAt = st;
   if (en) out.finishedAt = en;
+  // v3 files: where the session came from (v2 files have none: gym, no program).
+  out.kind = s.kind === 'mobility' ? 'mobility' : 'gym';
+  out.programRef = normalizeProgramRef(s.programRef);
+  if (out.programRef) { out.programName = s.programName ?? null; out.sessionName = s.sessionName ?? null; }
+  if (Number.isFinite(s.setsPlanned)) out.setsPlanned = s.setsPlanned;
   return out;
 }
 
 const byDateTime = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
-/** The export object (schemaVersion 2): gym, body weight and cardio in one file. */
+/** The export object (schemaVersion 3): gym, body weight, cardio, your templates and programs in one file. */
 export function exportData(state, now = Date.now()) {
   const sessions = [...state.sessions].sort((a, b) => byDateTime(a.date, b.date) || (a.createdAt || 0) - (b.createdAt || 0));
   return {
@@ -273,10 +289,28 @@ export function exportData(state, now = Date.now()) {
     bodyWeight: [...state.bodyweights].sort((a, b) => byDateTime(a.date, b.date)).map((b) => ({ date: b.date, kg: Number(b.kg) })),
     cardio: [...(state.cardio || [])].sort((a, b) => byDateTime(a.startLocal, b.startLocal)).map(normalizeCardio),
     exercises: state.exercises.map((e) => ({ ...e, kind: kindOf(e) })),
+    templates: state.templates || [],
+    programs: state.programs || [],
+    activeProgram: state.activeProgram || null,
     profile: state.profile,
     settings: state.settings,
     workoutInProgress: state.draft || null,
   };
+}
+
+/** Templates, programs and the active program from a v3 file (bad entries are dropped, not guessed). */
+function importPrograms(data) {
+  const ok = (x) => x && typeof x === 'object' && x.id != null && typeof x.name === 'string';
+  const templates = (Array.isArray(data.templates) ? data.templates : [])
+    .filter((t) => ok(t) && Array.isArray(t.exercises));
+  const programs = (Array.isArray(data.programs) ? data.programs : [])
+    .filter((p) => ok(p) && Array.isArray(p.sessions) && Array.isArray(p.rotation));
+  const a = data.activeProgram;
+  const activeProgram = a && a.programId && ['builtin', 'user'].includes(a.source)
+    && (a.source === 'builtin' || programs.some((p) => p.id === a.programId))
+    ? { source: a.source, programId: String(a.programId), rotationIndex: Number(a.rotationIndex) || 0, startedLocal: a.startedLocal ?? null }
+    : null;
+  return { templates, programs, activeProgram };
 }
 
 /** Serialize for the backup file. */
@@ -289,7 +323,8 @@ export const exportFileName = (isoDate) => `gym-log-${isoDate}.json`;
 
 /**
  * Parse and validate a backup file. Accepts:
- *   - exports with schemaVersion 2 (gymSessions / bodyWeight / cardio)
+ *   - exports with schemaVersion 3 (+ templates / programs / activeProgram, session programRef)
+ *   - exports with schemaVersion 2 (gymSessions / bodyWeight / cardio): no templates or programs
  *   - older backups (no schemaVersion; app state with version 1 or 2: sessions / exercises)
  * Throws a readable error if it isn't one.
  */
@@ -333,6 +368,7 @@ export function importJSON(text) {
       bodyweights: (data.bodyWeight || []).map((b) => ({ date: b.date, kg: Number(b.kg) })),
       cardio,
       draft: data.workoutInProgress || null,
+      ...(data.schemaVersion >= 3 ? importPrograms(data) : {}),
     });
   }
 

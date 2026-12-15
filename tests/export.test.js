@@ -1,4 +1,4 @@
-// Export file (schemaVersion 2) and the v2 -> v3 storage upgrade, on real data from earlier versions.
+// Export file (schemaVersion 3, import of 2 and 3) and the v2 -> v3 storage upgrade, on real data from earlier versions.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -73,7 +73,9 @@ test('export has the documented shape: one file, schema version, units in names'
   const st = v3State();
   const d = exportData(st, new Date(2026, 11, 10, 9, 15).getTime());
   assert.equal(d.schemaVersion, EXPORT_SCHEMA_VERSION);
-  assert.equal(d.schemaVersion, 2);
+  assert.equal(d.schemaVersion, 3);
+  assert.deepEqual([d.templates, d.programs, d.activeProgram], [[], [], null]);
+  for (const k of ['sessionKind', 'programRef', 'templates', 'prescription', 'programs', 'activeProgram']) assert.ok(d.fieldGuide[k], `fieldGuide.${k}`);
   assert.match(d.exportedAt, /^2026-12-10T09:15:00[+-]\d{2}:\d{2}$/);
   assert.ok(Array.isArray(d.gymSessions) && Array.isArray(d.bodyWeight) && Array.isArray(d.cardio));
   assert.equal(d.gymSessions.length, st.sessions.length);
@@ -95,6 +97,7 @@ test('export has the documented shape: one file, schema version, units in names'
   assert.match(gs.startLocal, /^2025-12-08T\d{2}:\d{2}:\d{2}$|^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/);
   assert.equal(gs.entries[0].exercise, 'Smith squat (per side)');
   assert.deepEqual(gs.entries[0].sets, [{ side: 30, r: 8 }, { side: 30, r: 8 }]);
+  assert.deepEqual([gs.kind, gs.programRef, gs.programName, gs.sessionName], ['gym', null, null, null]);
   // No number written as a string anywhere in cardio
   const walk = (o) => { for (const v of Object.values(o)) { if (v && typeof v === 'object') walk(v); else if (typeof v === 'string') assert.ok(!/^-?\d+(\.\d+)?$/.test(v), `numeric string ${v}`); } };
   walk(d.cardio);
@@ -147,4 +150,49 @@ test('import rejects files it cannot read, with a clear message', () => {
 test('migrate is idempotent on v3 data', () => {
   const st = v3State();
   assert.deepEqual(migrate(JSON.parse(JSON.stringify(st))), st);
+});
+
+test('v3 file: templates, programs, the active program and where each session came from survive a round trip', () => {
+  const st = v3State();
+  const rx = { exId: 'lat-machine', sets: 3, reps: [8, 12], rest: 90, note: 'slow' };
+  st.templates = [{ id: 't1', name: 'Upper A', createdLocal: '2026-12-01T10:00', updatedLocal: '2026-12-01T10:00', exercises: [rx] }];
+  st.programs = [{ id: 'p1', name: 'My PPL', basedOn: 'reddit-ppl', daysPerWeek: 6, rotation: ['pull-a'], week: null,
+    sessions: [{ id: 'pull-a', name: 'Pull A', type: 'strength', minutes: 60, exercises: [rx] }], createdLocal: '2026-12-01T10:00', updatedLocal: '2026-12-01T10:00' }];
+  st.activeProgram = { source: 'user', programId: 'p1', rotationIndex: 0, startedLocal: '2026-12-01T10:00' };
+  Object.assign(st.sessions[0], { kind: 'gym', programRef: { source: 'user', programId: 'p1', sessionId: 'pull-a' }, programName: 'My PPL', sessionName: 'Pull A' });
+  Object.assign(st.sessions[1], { kind: 'mobility', setsPlanned: 9, programRef: { source: 'builtin', programId: 'post-workout-stretch', sessionId: 'full' }, programName: 'Post-Workout Stretch', sessionName: 'Full-Body Stretch' });
+  st.cardio[0].programRef = { source: 'builtin', programId: 'hybrid-week', sessionId: 'hy-quality' };
+  const file = exportData(st);
+  assert.equal(file.gymSessions.find((x) => x.id === st.sessions[0].id).sessionName, 'Pull A');
+  const back = importJSON(JSON.stringify(file));
+  assert.deepEqual(back.templates, st.templates);
+  assert.deepEqual(back.programs, st.programs);
+  assert.deepEqual(back.activeProgram, st.activeProgram);
+  assert.deepEqual(back.cardio, st.cardio);
+  const pick = (s) => [s.id, s.kind, s.programRef, s.programName ?? null, s.sessionName ?? null, s.setsPlanned ?? null];
+  const byId = (arr) => [...arr].sort((a, b) => (a.id < b.id ? -1 : 1)).map(pick);
+  assert.deepEqual(byId(back.sessions), byId(st.sessions));
+  const now = Date.now();
+  assert.equal(exportJSON(importJSON(exportJSON(st, now)), now), exportJSON(back, now), 'second round trip is identical');
+});
+
+test('v2 file (before programs): no templates or programs, programRef null everywhere', () => {
+  const d = exportData(v3State());
+  d.schemaVersion = 2;
+  for (const k of ['templates', 'programs', 'activeProgram']) delete d[k];
+  for (const s of d.gymSessions) for (const k of ['kind', 'programRef', 'programName', 'sessionName']) delete s[k];
+  for (const c of d.cardio) delete c.programRef;
+  d.templates = [{ id: 'x', name: 'ignored', exercises: [] }]; // a v2 file has none: anything there is ignored
+  const st = importJSON(JSON.stringify(d));
+  assert.deepEqual([st.templates, st.programs, st.activeProgram], [[], [], null]);
+  assert.ok(st.sessions.every((s) => s.kind === 'gym' && s.programRef === null));
+  assert.ok(st.cardio.every((c) => c.programRef === null));
+});
+
+test('v3 import drops an active program that points at a program not in the file', () => {
+  const d = exportData(v3State());
+  d.activeProgram = { source: 'user', programId: 'gone', rotationIndex: 2 };
+  assert.equal(importJSON(JSON.stringify(d)).activeProgram, null);
+  d.activeProgram = { source: 'builtin', programId: 'phul', rotationIndex: 2 };
+  assert.deepEqual(importJSON(JSON.stringify(d)).activeProgram, { source: 'builtin', programId: 'phul', rotationIndex: 2, startedLocal: null });
 });
