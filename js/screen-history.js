@@ -11,6 +11,7 @@ import { MAJOR_GROUPS } from './library.js';
 import { CARDIO_TYPES, RUN_TYPES, SWIM_STYLES, cardioDate, cardioTime, fmtDuration, paceText, distanceText, easyRunTooHard } from './cardio.js';
 import { TYPE_ICON } from './screen-cardio.js';
 import { weekLoadHTML } from './week-ui.js';
+import { openChangeSheet } from './screen-template.js';
 import { today, fmtDate, fmtNum, fmtInt, esc, weekStart, addDays } from './util.js';
 
 /* ================================================================== */
@@ -27,13 +28,14 @@ function weekLabel(ws) {
   return m1 === m2 ? `${d1}–${d2} ${MONTHS[m2 - 1]}` : `${d1} ${MONTHS[m1 - 1]} – ${d2} ${MONTHS[m2 - 1]}`;
 }
 
-const FILTERS = { all: 'All', gym: 'Gym', run: 'Run', swim: 'Swim', golf: 'Golf' };
+const FILTERS = { all: 'All', gym: 'Gym', mobility: 'Mobility', run: 'Run', swim: 'Swim', golf: 'Golf' };
 
 /** Gym sessions and cardio in one list, newest first. Each item: { kind, date, sortKey, data }. */
 function timeline(filter = 'all') {
   const items = [];
-  if (filter === 'all' || filter === 'gym') {
+  if (filter === 'all' || filter === 'gym' || filter === 'mobility') {
     for (const s of app.state.sessions) {
+      if (filter !== 'all' && (s.kind === 'mobility') !== (filter === 'mobility')) continue;
       const t = s.startedAt || s.createdAt;
       items.push({ kind: 'gym', date: s.date, sortKey: `${s.date}T${t ? new Date(t).toTimeString().slice(0, 8) : '12:00:00'}`, data: s });
     }
@@ -53,11 +55,14 @@ function rowHTML({ swipe, id, href, iconName, title, sub, date, badge }) {
     </a></div></div>`;
 }
 
+/** "25 min · 17 of 18 holds and drills" */
+const mobilitySummary = (rep) => [rep.durationMin ? `${rep.durationMin} min` : null, `${rep.totalSets} of ${rep.setsPlanned} holds and drills`].filter(Boolean).join(' · ');
+
 function gymRowHTML(s) {
   const rep = buildReport(app.state, s);
   return rowHTML({
-    swipe: 'session-del', id: s.id, href: `#report/${s.id}`, iconName: 'dumbbell',
-    title: sessionTitle(app.state, s), sub: sessionSummary(rep), date: fmtDate(s.date),
+    swipe: 'session-del', id: s.id, href: `#report/${s.id}`, iconName: rep.mobility ? 'mobility' : 'dumbbell',
+    title: sessionTitle(app.state, s), sub: rep.mobility ? mobilitySummary(rep) : sessionSummary(rep), date: fmtDate(s.date),
     badge: rep.prCount ? `<span class="badge better">▲ ${rep.prCount} PR</span>` : '',
   });
 }
@@ -95,7 +100,7 @@ export function renderHistory() {
     if (!weeks.has(ws)) weeks.set(ws, []);
     weeks.get(ws).push(it);
   }
-  const noun = filter === 'all' || filter === 'gym' ? 'session' : FILTERS[filter].toLowerCase();
+  const noun = ['all', 'gym', 'mobility'].includes(filter) ? 'session' : FILTERS[filter].toLowerCase();
   $app.innerHTML = `${head({ title: 'History' })}
     ${filters}
     ${items.length ? [...weeks].map(([ws, list]) =>
@@ -133,6 +138,7 @@ export function renderReport(id) {
   const wk = rep.weekly;
   const soFar = weekInProgress(wk, today()) ? ' so far' : '';
   const open = app.ui.reportOpen || (app.ui.reportOpen = new Set());
+  if (rep.mobility) { renderMobilityReport(id, session, rep); return; }
   const vol = rep.totalVolume >= 10000 ? `${fmtNum(rep.totalVolume / 1000, 1)}<small>t</small>` : `${Math.round(rep.totalVolume)}<small>kg</small>`;
 
   $app.innerHTML = `
@@ -153,7 +159,7 @@ export function renderReport(id) {
     <div class="list">
     ${rep.exercises.map((x, i) => {
       const isOpen = open.has(`${id}:${i}`);
-      const delta = x.cmp ? DELTA[x.cmp.trend](x.cmp.pct) : '<span class="delta faint">New</span>';
+      const delta = x.cmp ? DELTA[x.cmp.trend](x.cmp.pct) : x.advice.kind === 'mobility' ? '' : '<span class="delta faint">New</span>';
       const adv = x.advice;
       return `<button class="rep-row" data-act="rep-toggle" data-k="${id}:${i}" aria-expanded="${isOpen}">
         <div class="rep-line"><span class="name">${esc(x.ex.name)}${x.prs.list.length ? `<span class="pr-badge">PR${x.prs.list.length > 1 ? ` ×${x.prs.list.length}` : ''}</span>` : ''}</span>${delta}</div>
@@ -185,9 +191,35 @@ export function renderReport(id) {
       <div class="li-sub wrap">${esc(rep.bw.rule.text)}</div></div></a></div>` : ''}
 
     <div class="list" style="margin-top:24px">
+      <button class="li" data-act="report-template" data-id="${id}"><span class="li-icon">${icon('template', 20)}</span><div class="li-main"><div class="li-title">Save as template</div></div></button>
       <a class="li" href="#edit/${id}" data-act="edit-session" data-id="${id}"><span class="li-icon">${icon('pencil', 20)}</span><div class="li-main"><div class="li-title">Edit workout</div></div></a>
       <button class="li danger" data-act="report-delete" data-id="${id}"><span class="li-icon">${icon('trash', 20)}</span><div class="li-main"><div class="li-title">Delete workout</div></div></button>
     </div>`;
+  if (app.ui.pendingChange?.sessionId === id) openChangeSheet();
+}
+
+/** Mobility session report (spec B10): duration and holds/drills done; no PR or advice blocks. */
+function renderMobilityReport(id, session, rep) {
+  document.getElementById('app').innerHTML = `
+    <div class="nav-row"><a class="nav-back" href="#history">${icon('chevronLeft', 24)}History</a></div>
+    <div class="t-caption">${fmtDate(session.date, true)} · Mobility</div>
+    <h1 class="report-title">${esc(sessionTitle(app.state, session))}</h1>
+    <div class="stats">
+      <div class="stat"><div class="v">${rep.durationMin != null ? `${rep.durationMin}<small>min</small>` : '–'}</div><div class="l">Duration</div></div>
+      <div class="stat"><div class="v">${rep.totalSets}<small>/ ${rep.setsPlanned}</small></div><div class="l">Holds &amp; drills</div></div>
+      <div class="stat"><div class="v">${rep.exercises.length}</div><div class="l">Exercises</div></div>
+    </div>
+    <button class="btn btn-secondary" style="margin-top:12px" data-act="copy-report" data-id="${id}">${icon('copy', 20)}Copy report</button>
+    <div class="section-title">Done</div>
+    <div class="list">${rep.exercises.map((x) => `<div class="li"><div class="li-main">
+      <div class="li-title">${esc(x.ex.name)}</div><div class="li-sub wrap">${esc(x.setsText)}</div></div></div>`).join('')}</div>
+    ${weekLoadHTML(session.date)}
+    <div class="list" style="margin-top:24px">
+      <button class="li" data-act="report-template" data-id="${id}"><span class="li-icon">${icon('template', 20)}</span><div class="li-main"><div class="li-title">Save as template</div></div></button>
+      <a class="li" href="#edit/${id}" data-act="edit-session" data-id="${id}"><span class="li-icon">${icon('pencil', 20)}</span><div class="li-main"><div class="li-title">Edit workout</div></div></a>
+      <button class="li danger" data-act="report-delete" data-id="${id}"><span class="li-icon">${icon('trash', 20)}</span><div class="li-main"><div class="li-title">Delete workout</div></div></button>
+    </div>`;
+  if (app.ui.pendingChange?.sessionId === id) openChangeSheet();
 }
 
 /* Always start editing from the saved session (drop edits that were never saved). */

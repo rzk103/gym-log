@@ -8,11 +8,14 @@ import { icon } from './icons.js';
 import { stopRest, onTick } from './rest.js';
 import { head, openExercisePicker, saveFile, datePick } from './ui.js';
 import { blocksHTML } from './sets-ui.js';
-import { newWorkout, addExercise, workoutCounts, finishWorkout, workoutFromSession } from './workout.js';
+import { newWorkout, addExercise, workoutCounts, finishWorkout, workoutFromSession, elapsedSec, fmtElapsed, restFor } from './workout.js';
 import { sortedSessions, weeklyCheck, bodyWeightOn } from './stats.js';
 import { buildReport, sessionTitle, sessionSummary } from './report.js';
 import { openCardioLog } from './screen-cardio.js';
 import { latestBackupKey } from './store.js';
+import { nextUpHTML, programsRowSub } from './screen-programs.js';
+import { loadLibrary, libraryNow, advanceAfter, structureDiff, changeLines, rxsFromBlocks } from './programs.js';
+import { chooseStartSheet } from './screen-template.js';
 import { weeklyLoad, fmtDuration } from './cardio.js';
 import { today, fmtDate, esc } from './util.js';
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -45,12 +48,14 @@ function renderIdle() {
     <div class="screen-head"><span class="t-footnote">${fmtDate(today())}</span>
       <a class="btn-icon" href="#settings" aria-label="Settings">${icon('settings', 24)}</a></div>
     ${head({ title: 'Train' })}
+    ${nextUpHTML()}
     ${showNotice ? `<div class="notice">${icon('download', 20)}
       <div style="flex:1">App updated. All your data was kept. A copy of your data from before the update is saved on this phone.
         <div class="btn-row" style="margin-top:8px"><button class="btn-text" data-act="notice-download">Save copy</button>
         <button class="btn-text muted" data-act="notice-dismiss">Dismiss</button></div></div></div>` : ''}
     <div class="list" style="margin-top:24px">
       ${row('data-act="log-cardio"', 'run', 'Log cardio', 'Run · Swim · Golf')}
+      ${row('href="#programs"', 'programs', 'Programs', esc(programsRowSub()))}
       ${row(`data-act="repeat-last"${last ? '' : ' disabled'}`, 'repeat', 'Repeat last session',
         last ? `${esc(sessionTitle(st, last))} · ${fmtDate(last.date)} · ${plural(new Set(last.entries.map((e) => e.exId)).size, 'exercise')}` : 'No sessions yet', last ? '' : ' disabled')}
       ${row('href="#paste"', 'clipboard', 'Paste from notes', 'Check the preview, then save')}
@@ -75,10 +80,11 @@ function thisWeekHTML(st) {
     .reduce((a, c) => a + (c.durationSec || 0), 0);
   const parts = [
     wk.sessions ? `${wk.sessions} gym` : '',
+    wk.mobility ? `${wk.mobility} mobility` : '',
     ...Object.entries(load.byType).filter(([, v]) => v.count).map(([k, v]) => `${v.count} ${k}`),
     gymSec + cardioSec ? fmtDuration(gymSec + cardioSec) : '',
   ].filter(Boolean);
-  const total = wk.sessions + load.cardioCount;
+  const total = wk.sessions + wk.mobility + load.cardioCount;
   const max = Math.max(12, ...wk.groups.map((g) => g.sets));
   const muscles = wk.sessions ? `<div class="wk-muscles">
       <div class="t-caption">Hard sets per muscle</div>
@@ -106,11 +112,16 @@ actions['notice-download'] = async () => {
 actions['log-cardio'] = () => openCardioLog();
 
 actions.start = () => {
+  if (app.state.templates.length) chooseStartSheet(startEmpty);
+  else startEmpty();
+};
+
+function startEmpty() {
   app.state.draft = newWorkout(today());
   commit();
   rerender();
   openExercisePicker({ onPick: pickIntoWorkout });
-};
+}
 
 actions['repeat-last'] = () => {
   const last = sortedSessions(app.state).pop();
@@ -125,24 +136,32 @@ actions['repeat-last'] = () => {
 /* Active workout                                                      */
 /* ================================================================== */
 
-const elapsed = (w) => {
-  if (!w.startedAt) return null;
-  const s = Math.max(0, Math.floor((Date.now() - w.startedAt) / 1000));
-  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
-  return `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
-};
-
-onTick(() => {
+// The clock in the sticky bar: recomputed from the start time every second and when the app comes back.
+const tickClock = () => {
   const el = document.getElementById('clock');
-  if (el && app.state.draft) el.textContent = elapsed(app.state.draft) ?? '';
-});
+  if (el && app.state.draft) el.textContent = fmtElapsed(elapsedSec(app.state.draft));
+};
+onTick(tickClock);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) tickClock(); });
+
+/** Sticky bar: date · timer · sets done / total, and a 2 px progress line. */
+function workoutBarHTML(w, c) {
+  const pct = c.total ? Math.round((c.done / c.total) * 100) : 0;
+  return `<div class="wbar" id="wbar">
+      <div class="wbar-row">
+        <span class="wbar-date">${fmtDate(w.date)}</span>
+        <span id="clock" class="wbar-time num" aria-hidden="true">${fmtElapsed(elapsedSec(w))}</span>
+        <span class="wbar-sets num" role="status" aria-live="polite">${c.done} / ${c.total} sets</span>
+      </div>
+      <div class="wbar-line" aria-hidden="true"><i style="width:${pct}%"></i></div>
+    </div>`;
+}
 
 function renderActive(w) {
   const c = workoutCounts(app.state, w, bodyWeightOn(app.state, w.date));
-  const title = w.exercises.length ? sessionTitle(app.state, { entries: w.exercises.map((b) => ({ exId: b.exId, sets: b.sets })) }) : 'Workout';
-  const time = elapsed(w);
+  const title = w.sessionName || (w.exercises.length ? sessionTitle(app.state, { entries: w.exercises.map((b) => ({ exId: b.exId, sets: b.sets })) }) : 'Workout');
   document.getElementById('app').innerHTML = `
-    <div class="screen-head"><span class="t-footnote">${icon('timer', 18)}${fmtDate(w.date)}<span id="clock" class="num">${time ?? ''}</span> · ${c.done} of ${c.total} sets</span></div>
+    ${workoutBarHTML(w, c)}
     ${head({ title })}
     ${blocksHTML(w, 'draft')}
     <div class="workout-actions">
@@ -194,8 +213,24 @@ actions.finish = () => {
 };
 actions['finish-now'] = () => { closeSheet(); finishNow(); };
 
-function finishNow() {
-  const { session } = finishWorkout(app.state, app.state.draft);
+async function finishNow() {
+  const w = app.state.draft;
+  const { session } = finishWorkout(app.state, w);
+  // Started from a program session or template and its structure changed: ask over the report (B7).
+  app.ui.pendingChange = null;
+  if (w.plan && w.programRef) {
+    const diff = structureDiff(w.plan, w.exercises.filter((b) => b.sets.length));
+    if (diff.changed) {
+      app.ui.pendingChange = {
+        sessionId: session.id, ref: w.programRef, sessionName: w.sessionName,
+        rxs: rxsFromBlocks(app.state, w.exercises, (b) => restFor(app.state, b.exId, b)),
+        lines: changeLines(diff, (id) => exById(id)?.name || 'exercise'),
+      };
+    }
+  }
+  // A session from the active program moves it on (the built-in library may still be loading).
+  const lib = session.programRef?.source === 'builtin' ? await loadLibrary().catch(() => null) : libraryNow();
+  advanceAfter(app.state, lib, session.programRef);
   app.state.sessions.push(session);
   app.state.draft = null;
   commit();

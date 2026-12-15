@@ -13,6 +13,7 @@ import {
   LIMITS, weeklyLoad,
 } from './cardio.js';
 import { weekLoadHTML } from './week-ui.js';
+import { advanceAfter, libraryNow } from './programs.js';
 import { today, fmtDate, fmtNum, esc } from './util.js';
 
 export const TYPE_ICON = { run: 'run', swim: 'swim', golf: 'golf' };
@@ -37,7 +38,7 @@ function formFromRecord(c) {
   const f = blankForm(c.type);
   Object.assign(f, {
     id: c.id, type: c.type, date: cardioDate(c), startMin: minutesOfDay(c.startLocal), durationSec: c.durationSec,
-    avgHr: c.avgHr, maxHr: c.maxHr, calories: c.calories, rpe: c.rpe, notes: c.notes || '',
+    avgHr: c.avgHr, maxHr: c.maxHr, calories: c.calories, rpe: c.rpe, notes: c.notes || '', programRef: c.programRef || null,
   });
   if (c.run) {
     const iv = c.run.intervals || {};
@@ -57,7 +58,7 @@ function formFromRecord(c) {
 function formToRecord(f) {
   const r = {
     id: f.id || undefined, type: f.type, startLocal: startLocalOf(f.date, f.startMin), durationSec: f.durationSec,
-    avgHr: f.avgHr, maxHr: f.maxHr, calories: f.calories, rpe: f.rpe, notes: f.notes,
+    avgHr: f.avgHr, maxHr: f.maxHr, calories: f.calories, rpe: f.rpe, notes: f.notes, programRef: f.programRef || null,
   };
   if (f.type === 'run') {
     r.run = {
@@ -73,10 +74,19 @@ function formToRecord(f) {
 /* Sheet                                                               */
 /* ================================================================== */
 
-/** Open the sheet: a new activity, or an existing record to edit. An unsaved new one is kept. */
-export function openCardioLog(record = null) {
+/**
+ * Open the sheet: a new activity, or an existing record to edit. An unsaved new one is kept.
+ * preset (a program's run): { sessionType, programRef, title, note } -> Run with that session type,
+ * the prescription shown above the fields.
+ */
+export function openCardioLog(record = null, preset = null) {
   if (record) app.ui.cardioForm = formFromRecord(record);
-  else if (!app.ui.cardioForm || app.ui.cardioForm.id) app.ui.cardioForm = blankForm();
+  else if (preset) {
+    const fm = blankForm('run');
+    fm.run.sessionType = RUN_TYPES[preset.sessionType] ? preset.sessionType : 'easy';
+    Object.assign(fm, { programRef: preset.programRef || null, planTitle: preset.title || '', planNote: preset.note || '' });
+    app.ui.cardioForm = fm;
+  } else if (!app.ui.cardioForm || app.ui.cardioForm.id) app.ui.cardioForm = blankForm();
   openSheet(formHTML(), { label: 'Log cardio', tall: true });
 }
 
@@ -156,6 +166,7 @@ function formHTML() {
     <div class="sheet-title-row"><button class="btn-text" data-act="cf-cancel">Cancel</button>
       <div class="t">${fm.id ? 'Edit cardio' : 'Log cardio'}</div><span></span></div>
     ${seg('type', CARDIO_TYPES, fm.type, 'cf-type', TYPE_ICON)}
+    ${fm.planTitle && !fm.id ? `<div class="plan-note"><div class="t">${esc(fm.planTitle)}</div>${fm.planNote ? `<div class="s">${esc(fm.planNote)}</div>` : ''}</div>` : ''}
     <div class="section-title">When</div>
     <div class="frs">
       <div class="fr"><span class="fr-l">Date</span>${datePick(fm.date, `data-input="cf-date" max="${today()}" aria-label="Date"`, 'fr-v')}</div>
@@ -261,6 +272,7 @@ actions['cf-save'] = () => {
   const list = app.state.cardio;
   const i = list.findIndex((x) => x.id === rec.id);
   if (i >= 0) list[i] = rec; else list.push(rec);
+  if (i < 0 && rec.programRef) advanceAfter(app.state, libraryNow(), rec.programRef); // the program moves on
   if (rec.swim?.poolLengthM) app.state.settings.poolLengthM = rec.swim.poolLengthM; // remember the pool
   app.ui.lastCardioType = rec.type;
   commit();

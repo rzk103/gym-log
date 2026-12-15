@@ -9,6 +9,7 @@ import {
   compareVolume, setsPerGroup, weeklyCheck, bodyweightAnalysis, bodyWeightOn, fmtHold,
 } from './stats.js';
 import { fmtDate, fmtNum, fmtInt } from './util.js';
+import { programWeek, programWeekText, libraryNow } from './programs.js';
 
 /**
  * Build the report data for a session.
@@ -45,11 +46,14 @@ export function buildReport(state, session) {
   const perGroup = setsPerGroup([session], exById);
   const groupSets = [...GROUPS, 'Other'].filter((g) => perGroup[g]).map((g) => ({ group: g, sets: perGroup[g] }));
 
+  const totalSets = exercises.reduce((a, x) => a + x.stats.sets, 0);
   return {
     session,
+    mobility: session.kind === 'mobility',
+    setsPlanned: Math.max(session.setsPlanned ?? totalSets, totalSets),
     exercises,
     groupSets,
-    totalSets: exercises.reduce((a, x) => a + x.stats.sets, 0),
+    totalSets,
     prCount: exercises.reduce((a, x) => a + x.prs.list.length, 0),
     durationMin: session.startedAt && session.finishedAt ? Math.max(1, Math.round((session.finishedAt - session.startedAt) / 60000)) : null,
     totalVolume: exercises.reduce((a, x) => a + x.stats.volume, 0),
@@ -68,8 +72,26 @@ export function signed(x, d = 1) {
   return x > 0 ? `+${s}` : s;
 }
 
+/** "Program: Reddit PPL, 4 of 6 sessions this week" for the week of the session ('' if none). */
+function programLine(state, date) {
+  return state.activeProgram ? programWeekText(programWeek(state, libraryNow(), date)) : '';
+}
+
+/** Plain-text report for a mobility session: what was done, no PRs or advice. */
+function mobilityText(report, state) {
+  const { session, exercises } = report;
+  const L = [`MOBILITY SESSION — ${fmtDate(session.date, true)}${session.sessionName ? ` · ${session.sessionName}` : ''}`];
+  L.push([report.durationMin ? `${report.durationMin} min` : null, `holds and drills ${report.totalSets} of ${report.setsPlanned} done`].filter(Boolean).join(' · '));
+  L.push('');
+  exercises.forEach((x, i) => L.push(`${i + 1}. ${x.ex.name} — ${x.setsText}`));
+  const pl = programLine(state, session.date);
+  if (pl) { L.push(''); L.push(pl); }
+  return L.join('\n');
+}
+
 /** Plain-text report for copy/paste. */
 export function reportText(report, state) {
+  if (report.mobility) return mobilityText(report, state);
   const { session, exercises, groupSets, weekly, bw } = report;
   const p = state.profile;
   const L = [];
@@ -96,14 +118,16 @@ export function reportText(report, state) {
     else vol += ' (first time logged)';
     L.push(vol);
     x.prs.list.forEach((pr) => L.push(`   PR: ${pr}`));
-    L.push(`   Next: ${x.advice.text}`);
+    if (x.advice.kind !== 'mobility') L.push(`   Next: ${x.advice.text}`);
   });
   L.push('');
   L.push('SETS PER MUSCLE GROUP (this session)');
   L.push(groupSets.map((g) => `${g.group} ${g.sets}`).join(' · '));
   L.push('');
   L.push(`WEEK ${fmtDate(weekly.from)} – ${fmtDate(weekly.to)}`);
-  L.push(`Training days: ${weekly.sessions} (target 3–4)`);
+  L.push(`Training days: ${weekly.sessions} (target 3–4)${weekly.mobility ? ` + ${weekly.mobility} mobility` : ''}`);
+  const pl = programLine(state, session.date);
+  if (pl) L.push(pl);
   L.push('Hard sets: ' + weekly.groups.map((g) => `${g.group} ${g.sets}${g.status === 'ok' ? ' ✓' : g.status === 'low' ? ' (low)' : ' (high)'}`).join(', ') + ' — target 8–12');
   if (weekly.otherGroups.length) L.push('Other: ' + weekly.otherGroups.map((g) => `${g.group} ${g.sets}`).join(', '));
   if (weekly.legWarning) L.push(`⚠ Legs trained ${weekly.legDays}× this week (target 2+)`);
@@ -118,9 +142,10 @@ export function weekInProgress(weekly, today) {
 
 /**
  * A short name for a gym session from its muscle groups, most sets first: "Back & Legs",
- * "Chest & Triceps +1". Sessions have no names of their own.
+ * "Chest & Triceps +1". A session started from a program or template keeps that name ("Pull A · Deadlift").
  */
 export function sessionTitle(state, session) {
+  if (session.sessionName) return session.sessionName;
   const n = new Map();
   for (const e of session.entries) {
     const g = state.exercises.find((x) => x.id === e.exId)?.group;

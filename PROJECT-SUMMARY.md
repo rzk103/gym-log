@@ -1,6 +1,6 @@
 # Gym Log: project summary
 
-A record of everything built in this project, from the first version to exercise types and rest sounds.
+A record of everything built in this project, from the first version to Programs and the sticky workout bar.
 
 - **Live app:** https://rzk103.github.io/gym-log/
 - **Code:** https://github.com/rzk103/gym-log (branch `main`)
@@ -20,19 +20,22 @@ A record of everything built in this project, from the first version to exercise
 | 6 | `68d4dd1` | **Cardio + set deletion + clean JSON export.** Running, swimming and golf; delete sets everywhere; export file for an AI coach. Data upgraded to storage version 3. |
 | 7 | `37146d8` | This summary file. |
 | 8 | `ea39e35` | **Exercise types + rest timer sounds.** Bodyweight × reps (BW, +kg, assisted) and timed holds (stopwatch on the row), with their own parser rules, PRs, advice, volume / time under tension and charts. Six built-in end-of-rest sounds or your own file, volume, vibrate, 10 s warning, default rest per exercise type. Data upgraded to storage version 4. See the README sections *Exercise types* and *Rest timer sound*. |
-| 9 | (next) | **New look from the design handoff.** Every screen moved onto the handoff's tokens and components (`design/`): new colours, grouped lists, line icons, the rest timer as a pill above the tab bar, the number pad without a backdrop, History with week groups and badges, Progress with a big number, records, recent sessions and an All exercises list with sparklines, Progress › Cardio with an average-pace hero and weekly bars, Body with the calorie-rule row and a Log weigh-in bar. Data, storage keys and the export file are unchanged. |
+| 9 | `43fa7aa` | **New look from the design handoff.** Every screen moved onto the handoff's tokens and components (`design/`): new colours, grouped lists, line icons, the rest timer as a pill above the tab bar, the number pad without a backdrop, History with week groups and badges, Progress with a big number, records, recent sessions and an All exercises list with sparklines, Progress › Cardio with an average-pace hero and weekly bars, Body with the calorie-rule row and a Log weigh-in bar. Data, storage keys and the export file are unchanged. |
+| 10 | branch `feature/programs-sticky-bar` | **Sticky workout bar + Programs.** A bar pinned to the top of a live workout (date, timer, sets done / total, progress line). Programs: a built-in library (`data/programs.json`: PPL, PHUL, Bro split, Arnold, three stretch / mobility plans, Runner's strength, Hybrid 3 lifts + 3 runs; Golf mobility hidden for now), an active program with a Next up card, workouts with targets, AMRAP, a suggested-weight chip, Replace exercise and a countdown for prescribed holds, the "You changed this session" sheet, templates (My workouts), your own programs (builder + Customize), mobility sessions kept out of strength numbers with their own History filter and report. Data upgraded to storage version 5 (backup `gymlog.backup.preV5`); export `schemaVersion: 3`. See the README section *Programs*. |
 
 ---
 
 ## 2. What the app does
 
 ### Train
-- **Start workout**: add exercises, then log sets in a *Set · Previous · kg · Reps · ✓* table.
+- **Start workout**: add exercises (or start from one of your templates), then log sets in a *Set · Previous · kg · Reps · ✓* table.
+  - A bar pinned to the top shows the date, the timer and sets done / total while you scroll.
   - Weights and reps start from last session's numbers.
   - Numbers are typed on the app's number pad, which has ± steppers.
   - Ticking a set starts the rest timer (90 s by default, per-exercise setting). Tap the timer for +15 s.
   - Per-side lifts show the total, e.g. "2 × 30 (≈ 70 kg)".
 - **Log cardio**: Run, Swim or Golf (see section 3).
+- **Programs**: built-in plans and your own, an active program with a *Next up* card, templates (*My workouts*). See the README section *Programs*.
 - **Repeat last session** and **Paste from notes**: paste a Notes-app workout, check it in the preview, then save.
 
 ### Removing sets and exercises (live workout, paste preview, edit saved workout)
@@ -50,7 +53,7 @@ A record of everything built in this project, from the first version to exercise
 
 ### History
 - Gym and cardio in **one timeline**, grouped by week, with a type icon.
-- Filter: **All · Gym · Run · Swim · Golf**.
+- Filter: **All · Gym · Mobility · Run · Swim · Golf**.
 - Swipe to delete, with Undo.
 
 ### Progress
@@ -101,7 +104,7 @@ Settings → Export → `gym-log-YYYY-MM-DD.json`. The file begins with a `field
 
 ```jsonc
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "exportedAt": "2026-12-10T18:30:00+01:00",
   "timeZone": "Europe/Paris",
   "fieldGuide": { ... },
@@ -115,9 +118,12 @@ Settings → Export → `gym-log-YYYY-MM-DD.json`. The file begins with a `field
     "swim": null,
     "golf": null
   } ],
-  "exercises": [ ... ], "profile": { ... }, "settings": { ... }, "workoutInProgress": null
+  "exercises": [ ... ], "templates": [ ... ], "programs": [ ... ], "activeProgram": null,
+  "profile": { ... }, "settings": { ... }, "workoutInProgress": null
 }
 ```
+
+Since Programs (version 3), each gym session also has `kind` (gym | mobility), `programRef` (which program / session or template it came from, or null), `programName` and `sessionName`; cardio has `programRef`. Built-in programs are referenced, not copied. Version 2 files still import.
 
 Rules:
 - Only the sub-object that matches `type` is filled; the other two are `null`.
@@ -133,7 +139,9 @@ How to use it: send the JSON together with your Huawei Health screenshots. The c
 - Everything is stored **only on your phone** (browser storage for this site). Nothing is uploaded, and nobody else can see it from the link.
 - Each update converts data **in place under the same key** (`gymlog.v1`), and first keeps an untouched copy:
   - `gymlog.backup.preV2`: before the redesign;
-  - `gymlog.backup.preV3`: before the Cardio update.
+  - `gymlog.backup.preV3`: before the Cardio update;
+  - `gymlog.backup.preV4`: before exercise types;
+  - `gymlog.backup.preV5`: before Programs.
 - Each upgrade was tested by installing the old version with real data, deploying the new one and checking the data afterwards. Results: no data lost, the unfinished workout kept, no blank screen.
 - **Habit to keep:** export a backup now and then (Settings → Export) and save it to Files or Drive. On iPhone, install the app to the home screen so Safari doesn't clear its data.
 
@@ -148,6 +156,7 @@ How to use it: send the JSON together with your Huawei Health screenshots. The c
 | Sounds (browser) | each sound previewed and rendered offline (silent = no output); a 5 s test rest plays the chosen sound at 5.0 s; 10 s warning; own file saved, played after a reload, removed |
 | Screenshots at 390 × 844 | All new screens checked against the design rules; the US date format and a repeated message were fixed |
 | Upgrade test | Previous live version → new version: data kept, backup made |
+| Programs update | Unit tests (incl. the program library validator, the v4 → v5 upgrade on real data with a workout in progress, rotation, the "You changed" buttons, mobility exclusions, export v3 / import v2 + v3) and end-to-end flows at 390 × 844 for every case in the spec, offline included. Counts are in the pull request. |
 
 ---
 
@@ -159,7 +168,8 @@ How to use it: send the JSON together with your Huawei Health screenshots. The c
   - interaction: 44px tap targets; delete with Undo instead of confirm dialogs.
 - **Duration** is the only required cardio field.
 - **"Squats or hex bar"** means any exercise with *squat* or *hex* in its name.
-- **Version numbers:** the export file is `schemaVersion: 2`, while the data on the phone has its own storage version (now 3). The two can change separately.
+- **Version numbers:** the export file is `schemaVersion: 3`, while the data on the phone has its own storage version (now 5). The two can change separately.
+- **Programs spec vs the app:** the spec was written from an older summary, so the app keeps what already existed: storage version 5 (not 4) with backup `preV5`, the exercise `kind` field (not a new `mode`), timed sets stored as `{t, w}` and exported as `durationSec`. Program exercises are matched to yours by name and by *Other names*. The countdown ▶ is only for holds a program or template prescribes. Golf work is on hold: the Golf mobility program is hidden (the file is unchanged).
 - **Extra fields in the export:** `timeZone`, `fieldGuide`, `exercises`, `profile`, `settings`, `workoutInProgress`, and the exercise name on each gym entry, so the file explains itself.
 - **Dates** show as "Thu 10 Dec" everywhere, whatever the phone's language.
 
@@ -183,7 +193,10 @@ README.md              full user + developer guide
 index.html             app shell (tabs, rest timer bar, toasts, sheets)
 sw.js                  offline cache (one copy per version)
 css/app.css            all styles and design tokens
-js/screen-*.js         one file per screen (train, paste, history, cardio, progress, body, settings)
+js/screen-*.js         one file per screen (train, paste, history, cardio, progress, body, settings, programs, template, program-edit)
+js/programs.js         program library, Next up, catalog → your exercises
+data/programs.json     built-in programs (read-only)
+docs/                  Programs spec
 js/sets-ui.js          shared set table with delete / Undo / ⋯ menu
 js/cardio.js           cardio maths and checks
 js/progress-cardio.js  Progress → Cardio

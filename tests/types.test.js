@@ -229,6 +229,10 @@ function memoryStorage(initial = {}) {
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
 }
 
+/** The fields an older version had, read from the upgraded data (new fields may be added, none changed). */
+const keep = (actual, expected) => (Array.isArray(expected) ? expected.map((e, i) => keep(actual?.[i], e))
+  : expected && typeof expected === 'object' ? Object.fromEntries(Object.keys(expected).map((k) => [k, keep(actual?.[k], expected[k])])) : actual);
+
 test('v3 -> v4: nothing lost, backup kept, defaults added, matching custom exercise converted', () => {
   const storage = memoryStorage(V3FIX);
   const before = JSON.parse(V3FIX[STORAGE_KEY]);
@@ -237,15 +241,15 @@ test('v3 -> v4: nothing lost, backup kept, defaults added, matching custom exerc
   assert.equal(st.version, SCHEMA_VERSION);
   assert.equal(storage.getItem(backupKey(4)), V3FIX[STORAGE_KEY]); // exact pre-upgrade copy
   assert.equal(storage.getItem(backupKey(3)), V3FIX[backupKey(3)]); // older backups untouched
-  assert.deepEqual(st.sessions, before.sessions);
-  assert.deepEqual(st.cardio, before.cardio);
+  assert.deepEqual(keep(st.sessions, before.sessions), before.sessions);
+  assert.deepEqual(keep(st.cardio, before.cardio), before.cardio);
   assert.deepEqual(st.bodyweights, before.bodyweights);
   assert.deepEqual(st.profile, before.profile);
   // existing exercises are kept in order; the custom "Pull ups" became bodyweight (its sets had no weight)
   const mine = st.exercises.find((e) => e.id === 'my-pullups');
   assert.equal(mine.kind, 'bodyweight_reps');
   assert.equal(mine.name, 'Pull ups');
-  for (const e of before.exercises.filter((x) => x.id !== 'my-pullups')) assert.deepEqual(st.exercises.find((x) => x.id === e.id), e);
+  for (const e of before.exercises.filter((x) => x.id !== 'my-pullups')) assert.deepEqual(keep(st.exercises.find((x) => x.id === e.id), e), e);
   // new defaults, but no second "Pull-up" next to the custom one
   for (const id of ['chin-up', 'dips', 'push-up', 'hanging-knee-raise', 'plank', 'side-plank', 'dead-hang', 'hollow-hold']) assert.ok(st.exercises.some((e) => e.id === id), id);
   assert.ok(!st.exercises.some((e) => e.id === 'pull-up'));
@@ -272,7 +276,7 @@ test('export: kind, reps or durationSec, addedKg (null if none); import round tr
   assert.equal(lat.kind, 'weight_reps');
   assert.equal(data.exercises.find((e) => e.id === 'plank').kind, 'timed');
   const back = importJSON(exportJSON(st, 0));
-  assert.deepEqual(back.sessions, st.sessions);
+  assert.deepEqual(back.sessions, st.sessions.map((x) => ({ ...x, kind: 'gym', programRef: null })));
   assert.deepEqual(back.exercises, st.exercises);
 });
 
